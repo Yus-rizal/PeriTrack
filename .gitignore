@@ -41,3 +41,8 @@ example
 # generated native folders
 /ios
 /android
+
+# AI assistant files (kept locally, not on GitHub)
+CLAUDE.md
+AGENTS.md
+.claude/
