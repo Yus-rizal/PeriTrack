@@ -32,6 +32,16 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
+      ],
+      "expo-image",
+      "expo-web-browser",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "PeriTrack uses your photos so you can add a picture of a device.",
+          "cameraPermission": "PeriTrack uses the camera so you can take a picture of a device.",
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {
