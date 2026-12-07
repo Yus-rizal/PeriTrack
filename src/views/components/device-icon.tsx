@@ -68,6 +68,17 @@ const ICONS: Record<DeviceKind, Shape[]> = {
     ['r', 5, 31, 6, 2, 1, S],
     ['r', 29, 31, 6, 2, 1, S],
   ],
+  // Figma `device-icon/projector` on the 01c / admin Dashboard Projector card (2026-12-07).
+  projector: [
+    ['r', 9, 8, 8, 5, 1.5, S],
+    ['r', 2, 12, 36, 16, 4, S],
+    ['r', 7, 17, 9, 2, 1, W],
+    ['r', 7, 21, 9, 2, 1, W],
+    ['c', 21, 14, 12, W],
+    ['c', 24, 17, 6, S],
+    ['r', 6, 28, 5, 3, 1, S],
+    ['r', 29, 28, 5, 3, 1, S],
+  ],
 };
 
 export function DeviceIcon({ kind, size = 40 }: { kind: DeviceKind; size?: number }) {

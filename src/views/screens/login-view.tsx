@@ -248,7 +248,11 @@ function SignInButton({ signingIn, onPress }: { signingIn: boolean; onPress: () 
   const spin = useSharedValue(0);
 
   useEffect(() => {
-    if (!signingIn) return;
+    if (!signingIn) {
+      // Sign-in failed: morph back to the full button.
+      m.set(withTiming(0, { duration: 400, easing: ease.inOut }));
+      return;
+    }
     m.set(withTiming(1, { duration: 400, easing: ease.inOut }));
     spin.set(withRepeat(withTiming(1, { duration: 900, easing: ease.inOut }), -1, false));
     // The controller signs in; this view only plays the morph while it waits.

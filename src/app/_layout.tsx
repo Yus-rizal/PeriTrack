@@ -43,6 +43,8 @@ export default function RootLayout() {
         <Stack.Protected guard={signedIn} redirectTo="/onboarding">
           {/* Signing-in → Staff & Devices: dissolve 0.35s */}
           <Stack.Screen name="index" options={{ animation: 'fade', animationDuration: 350 }} />
+          {/* Nav Home ↔ Stock (06): tab-like, dissolve 0.3s */}
+          <Stack.Screen name="stock" options={{ animation: 'fade', animationDuration: 300 }} />
           <Stack.Screen
             name="device/[id]"
             options={({ route }) =>

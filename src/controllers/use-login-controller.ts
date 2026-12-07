@@ -20,9 +20,9 @@ export function useLoginController() {
     setSigningIn(true);
     try {
       await session.signIn(staffId, password);
-    } catch {
+    } catch (e) {
       setSigningIn(false);
-      Alert.alert('Sign in failed', 'Check your Staff ID and password and try again.');
+      Alert.alert('Sign in failed', e instanceof Error ? e.message : 'Something went wrong. Try again.');
     }
   };
 

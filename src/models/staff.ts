@@ -60,12 +60,18 @@ const STAFF: Staff[] = [
   person({ id: 'SAL-0031', name: 'Jason Tan', position: 'Sales Executive', department: 'Core', floor: 'Floor 1', joined: '22 Jun 2021', status: 'active', online: false }),
 ];
 
-/** The signed-in user's own staff id (the nav "profile" icon opens `/profile/me`). */
+/** Sample signed-in user for demo mode (the nav "profile" icon opens `/profile/me`). */
 export const ME_ID = 'FIN-0231';
+let meId = ME_ID;
+
+/** Called by the session on sign-in and sign-out. `null` goes back to the sample user. */
+export function setMe(id: string | null): void {
+  meId = id ?? ME_ID;
+}
 
 /** Accepts a staff id or `'me'`; unknown ids fall back to the signed-in user. */
 export function getStaff(id: string | undefined | null): Staff {
-  const key = !id || id === 'me' ? ME_ID : id;
+  const key = !id || id === 'me' ? meId : id;
   return STAFF.find((s) => s.id === key) ?? STAFF.find((s) => s.id === ME_ID)!;
 }
 

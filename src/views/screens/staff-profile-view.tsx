@@ -5,26 +5,44 @@ import Animated, {
   cancelAnimation,
   interpolate,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withRepeat,
+  withSequence,
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ease, spring } from '@/constants/motion';
 import { Inter, PT, shadow } from '@/constants/peritrack';
+import { useAddUserController } from '@/controllers/use-add-user-controller';
 import { useProfileController } from '@/controllers/use-profile-controller';
 import { useEntrance } from '@/hooks/use-entrance';
 import { useFocusLoop } from '@/hooks/use-focus-loop';
 import { isDeviceKind, type Device } from '@/models/device';
 import type { Staff, StaffStatus } from '@/models/staff';
+import { AddUserSheet } from '@/views/components/add-user-sheet';
 import { DeviceIcon } from '@/views/components/device-icon';
-import { BriefcaseIcon, BuildingIcon, CalendarIcon, CheckCircleIcon } from '@/views/components/line-icons';
+import {
+  AddUserIcon,
+  BriefcaseIcon,
+  BuildingIcon,
+  CalendarIcon,
+  CheckCircleIcon,
+  ChevronRight,
+} from '@/views/components/line-icons';
 import { DEVICE_STATUS_PILL, PressRow, StatusPill, type PillTone } from '@/views/components/list-parts';
 import { ChevronLeft, Glow, HERO_STOPS, RoundButton, VGradient } from '@/views/components/primitives';
+import { SuccessToast } from '@/views/components/toast';
 
 const START = 100; // GENTLE, after 0.1s (motion-spec §4.3)
 const STAGGER = 40;
+
+/** Figma btn/offboard: red left → right gradient (#F43D3D at 23% → #D80606 at 72%). */
+const RETURN_STOPS: [number, string][] = [
+  [0.23, '#F43D3D'],
+  [0.72, '#D80606'],
+];
 
 const STAFF_STATUS: Record<StaffStatus, { label: string; tone: PillTone }> = {
   active: { label: 'Active', tone: 'green' },
@@ -46,17 +64,20 @@ export function StaffDetailsView() {
 
 function ProfileScreen({ mode }: { mode: Mode }) {
   const c = useProfileController();
+  const addUser = useAddUserController();
   const { staff } = c;
   const insets = useSafeAreaInsets();
+  const showAdmin = mode === 'devices' && c.isAdminSelf;
 
   const titleIn = useEntrance({ fade: true }, spring.gentle, START);
   const cardIn = useEntrance({ y: 40, fade: true }, spring.gentle, START + 50);
+  const adminIn = useEntrance({ y: 60, fade: true }, spring.gentle, START + 75);
   const listTitleIn = useEntrance({ y: 80, fade: true }, spring.gentle, START + 100);
   const offboardIn = useEntrance({ y: 140, fade: true }, spring.gentle, START + 150);
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 7 }]}>
-      <StatusBar style="dark" />
+      <StatusBar style={addUser.open ? 'light' : 'dark'} />
 
       <View style={styles.header}>
         <RoundButton label="Back" onPress={c.back}>
@@ -87,7 +108,32 @@ function ProfileScreen({ mode }: { mode: Mode }) {
               {staff.position} · {staff.floor} · {staff.id}
             </Text>
           )}
+          {showAdmin && (
+            <View style={styles.adminPill}>
+              <Text style={styles.adminText}>ADMIN</Text>
+            </View>
+          )}
         </Animated.View>
+
+        {showAdmin && (
+          <Animated.View style={adminIn}>
+            <Text style={styles.sectionTitle} accessibilityRole="header">
+              Admin
+            </Text>
+            <PressRow label="Add user, create an account for a new staff member" onPress={addUser.openSheet} style={styles.adminRow}>
+              <View style={styles.adminTile}>
+                <AddUserIcon size={20} />
+              </View>
+              <View style={styles.rowMain}>
+                <Text style={styles.adminRowTitle}>Add user</Text>
+                <Text style={styles.rowMeta} numberOfLines={1}>
+                  Create an account for a new staff member
+                </Text>
+              </View>
+              <ChevronRight />
+            </PressRow>
+          </Animated.View>
+        )}
 
         <Animated.Text style={[styles.sectionTitle, listTitleIn]} accessibilityRole="header">
           {mode === 'devices' ? 'Devices in use' : 'Details'}
@@ -106,15 +152,48 @@ function ProfileScreen({ mode }: { mode: Mode }) {
         </View>
 
         <Animated.View style={offboardIn}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={c.confirmOffboarding}
-            style={({ pressed }) => [styles.offboard, pressed && { backgroundColor: '#FFF5F5' }]}>
-            <Text style={styles.offboardText}>Start offboarding · return all devices</Text>
-          </Pressable>
+          <OffboardButton onPress={c.confirmOffboarding} />
         </Animated.View>
       </ScrollView>
+
+      {showAdmin && <AddUserSheet c={addUser} />}
+      <SuccessToast message={addUser.toast} />
     </View>
+  );
+}
+
+/** Offboarding button — a short warning shake on tap, then the confirm dialog. */
+function OffboardButton({ onPress }: { onPress: () => void }) {
+  const reduceMotion = useReducedMotion();
+  const x = useSharedValue(0);
+  const shake = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
+
+  const press = () => {
+    if (!reduceMotion) {
+      const step = { duration: 50, easing: ease.inOut };
+      x.set(
+        withSequence(
+          withTiming(-6, step),
+          withTiming(6, step),
+          withTiming(-4, step),
+          withTiming(4, step),
+          withTiming(0, step),
+        ),
+      );
+    }
+    onPress();
+  };
+
+  return (
+    <Animated.View style={[styles.offboardShadow, shake]}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={press}
+        style={({ pressed }) => [styles.offboard, pressed && styles.offboardPressed]}>
+        <VGradient stops={RETURN_STOPS} horizontal />
+        <Text style={styles.offboardText}>Return all devices</Text>
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -241,6 +320,37 @@ const styles = StyleSheet.create({
   name: { marginTop: 70, fontFamily: Inter.semibold, fontSize: 20, color: PT.white },
   meta: { marginTop: 9, fontFamily: Inter.regular, fontSize: 12, color: 'rgba(255,255,255,0.8)' },
   sectionTitle: { marginTop: 26, marginLeft: 4, fontFamily: Inter.semibold, fontSize: 17, color: PT.ink },
+  // Admin (own profile only): ADMIN badge on the card (05 style) and the Add user row, 68 tall like the device rows.
+  adminPill: {
+    marginTop: 10,
+    height: 22,
+    paddingHorizontal: 11,
+    borderRadius: 11,
+    backgroundColor: PT.blueSoft,
+    justifyContent: 'center',
+  },
+  adminText: { fontFamily: Inter.bold, fontSize: 11, letterSpacing: 0.8, color: PT.gradBottom },
+  adminRow: {
+    marginTop: 11,
+    height: 68,
+    borderRadius: 20,
+    borderCurve: 'continuous',
+    backgroundColor: PT.white,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: 10,
+    paddingRight: 14,
+    gap: 12,
+  },
+  adminTile: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: PT.blueSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  adminRowTitle: { fontFamily: Inter.semibold, fontSize: 14, color: PT.gradBottom },
   list: { marginTop: 11, gap: 8 },
   empty: { paddingVertical: 16, textAlign: 'center', fontFamily: Inter.regular, fontSize: 14, color: PT.grey },
   deviceRow: {
@@ -289,16 +399,22 @@ const styles = StyleSheet.create({
   detailValue: { flexShrink: 1, fontFamily: Inter.semibold, fontSize: 14, color: PT.ink, textAlign: 'right' },
   // Figma 03b (2026-11-19): the Status pill is centred vertically, 9 from the row's right edge (text values sit at 14).
   detailBadge: { marginRight: -5 },
-  // Figma 02 / 03b: the button follows the list (18px below the last row), it isn't pinned to the bottom.
+  // Figma 03b btn/offboard: 350×55, r 24, red gradient, 8px below the last row, not pinned to the bottom.
+  // The shadow sits on the outer view so the gradient's clipping doesn't cut it off.
+  offboardShadow: {
+    marginTop: 8,
+    borderRadius: 24,
+    borderCurve: 'continuous',
+    boxShadow: '0px 4px 4px rgba(173, 8, 8, 0.76)',
+  },
   offboard: {
-    marginTop: 18,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: PT.white,
-    borderWidth: 1,
-    borderColor: PT.dangerBorder,
+    height: 55,
+    borderRadius: 24,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  offboardText: { fontFamily: Inter.medium, fontSize: 14, color: PT.danger },
+  offboardPressed: { opacity: 0.85 },
+  offboardText: { fontFamily: Inter.bold, fontSize: 14, color: PT.white },
 });

@@ -83,6 +83,8 @@ Device Detail ──Assignment card / ↗──▶ User Device Details (assignee
 Scan Asset Tag ──shutter──▶ Device Detail
 Profile / Detail ──back──▶ Staff & Devices
 Scan ──close (✕)──▶ Staff & Devices
+Staff & Devices / Admin ──nav Stock──▶ Stock ──+ Add stock──▶ Add-stock sheet ──Add to stock / Cancel──▶ Stock
+Stock ──nav Home──▶ Staff & Devices
 Admin ──✓ approve / Add user──▶ Add-user sheet ──Add user──▶ Admin (user added + toast)
 Add-user sheet ──Cancel / scrim tap──▶ Admin
 ```
@@ -106,6 +108,10 @@ Add-user sheet ──Cancel / scrim tap──▶ Admin
 | Sheet Add user → User added | Smart animate 0.5s `GENTLE` | Close sheet, remove request row with `exiting={FadeOut}` + `LinearTransition`, show toast |
 | Sheet Cancel / scrim | Smart animate 0.3s ease-out | Sheet `withTiming(844, 300 ms, ease-out)` |
 | Signing-in → Staff | Dissolve 0.35s | sign-in flips the `Stack.Protected` guard; `index` uses `animation: 'fade'` |
+| Nav Stock ↔ nav Home | Dissolve 0.3s ease-out | Tab-like switch: `router.replace('/stock')` / `router.replace('/')`, `animation: 'fade'` (no back stack between the two tabs) |
+| + Add stock → Add-stock sheet | Smart animate 0.45s ease-out | Bottom sheet inside the Stock screen (not a route), same as the Add-user sheet |
+| Sheet Toner ↔ Other product | Smart animate 0.3s ease-out | State change inside the sheet; see §4.7 |
+| Sheet Add to stock / Cancel / scrim | Smart animate 0.45s / 0.3s ease-out | Close the sheet; Add to stock also saves and shows a toast |
 
 **Signed-out vs signed-in routes.** `src/app/_layout.tsx` wraps Onboarding + Login in
 `<Stack.Protected guard={!signedIn}>` and every other screen in `<Stack.Protected guard={signedIn}>`.
@@ -294,7 +300,17 @@ arrow), then fade-navigate to Staff & Devices (0.35s).
 
 ---
 
-### 4.2 Staff & Devices (`01 · Staff & Devices`)
+### 4.2 Staff & Devices (`01c · Staff & Devices (Dashboard)`)
+
+**Dashboard layout (Figma 2026-12-07, replaces the old `01 · Staff & Devices` frame)** — greeting "Good Morning"
+13 Regular `#5A6672` (y 52; Afternoon / Evening by time in code), "Hello, <first name>" 28 Semi Bold (y 67), quote
+"A well-tracked device is a well-protected one." 11 Regular `#5A6672` (y 103), bell at x 318, y 64. Summary card
+350×196 at y 129, r 28, hero gradient, glow top-left, 84px white avatar (initials in code), name 24 Semi Bold white,
+7 day chips 40×64 r 20 (gap 6, white 22% + 55% border; today white with blue date) for the current week. "Devices"
+at y 344; grey panel `#E8EDF2` (380 wide, top r 28) from y 376, grid scrolls inside it. Cards 149×88 r 22, 20 apart,
+rows 14 apart: tile 56 r 20, name 15 Semi Bold, a 4px bar (green `#3DD68C` in use, amber `#F5B14C` spare + repair).
+Nav labels "Home" / "Profile" 13 Regular. Entrance: header, card, title + panel, then chips (30 ms stagger) and cards.
+The values below (positions, 169×124 cards, chevron) describe the previous layout; card states still apply minus the chevron.
 
 **Layout (Figma 2026-11-28, same for 05 Admin)** — "PeriTrack" 28 Semi Bold at y 70 with the bell (46) at x 318, y 64;
 "Devices" 20 Semi Bold at y 110. The grid starts **12 below the title on both screens** (01: y 146 — the Figma frame
@@ -415,10 +431,11 @@ changing per type.
 |---|---|---|
 | Back button | x 24, y 58, 46×46 white circle | `router.back()` |
 | Icon tile + title | tile 56×56 r 16 at x 24, y 120; "Laptop" 20 Semi Bold at x 92, centred on the tile | No subtitle (removed in Figma 2026-11-28) |
-| Search bar | x 20, y 196, 350×48, r 24 | filters by staff name or asset tag |
+| List panel | `list-bg` x 5, y 182, 380 wide, `#E8EDF2`, top corners r 30, runs past the bottom (Figma 2026-12-06) | Stays still, like the header (back, title, Add Laptop, filter). Only the search bar and rows scroll inside it, clipped by its rounded top. Bottom 113px has a progressive blur (Figma layer blur 0 → 10, from 83.5% of user-list): `expo-blur` `BlurView` (intensity 30, tint light) under a top-to-bottom gradient mask (`@react-native-masked-view/masked-view`); on Android it blurs a `BlurTargetView` around the list (`blurMethod` `dimezisBlurViewSdk31Plus`, plain fade below Android 12) |
+| Search bar | x 25, y 198 (16 inside the panel), 350×48, top corners r 30, bottom r 24 | filters by staff name or asset tag; it is the first item in the panel, so it scrolls away with the rows |
 | "Add Laptop" button | x 218, y 134, 104×32, r 16, white, shadow 0 2 8 @6% | 13 Semi Bold `#2F6FD6`, label follows the type ("Add Monitor"…). Opens Edit Device blank as **"Add laptop"** (`/edit-device/new?kind=laptop`, same slide-up modal): type preset, status Spare, nobody assigned, purchase date today, no Delete. Save adds the device (same rules as Edit: asset name required and unique, serial required), bumps the type's stock count, and returns here, where the new row appears. ✕ with changes asks "Discard new device?" |
 | Filter button | x 329, y 127, 41×41, in the header row 7 after "Add Laptop" (Figma 2026-11-28) | Image `assets/images/filter/filter.png` (@2x/@3x): the 3D blue funnel tile, cropped to its rounded square. Tap → the 03f-style floating menu (220 wide, lined up with the button's right edge, 8 below): **All / Assigned / Unassigned**, each with "N laptops" (counts follow the search), chosen one highlighted with ✓. While Assigned or Unassigned is on: a 14px navy dot (2px `#F4F6F8` ring) on the icon's top-right corner. Assigned = has an assignee; Unassigned = spare |
-| User rows | 350×82, r 20, gap 8, list starts y 247, scrolls | avatar 46 (initials on a pastel tone), name 15 Semi Bold at y 18, asset-tag chip (`#F4F6F8`, r 6, 12 Semi Bold ink) at y 45, grey chevron level with the chip; no status pill or meta line (Figma update 2026-11-19); spare rows show "Unassigned" in muted text with a grey "—" avatar |
+| User rows | 350×50, r 20, gap 11, list starts 11 below the search bar, scrolls (Figma 2026-12-06) | avatar 40 at x 6 (initials on a pastel tone), name 15 Semi Bold at x 63, y 5, asset-tag chip (`#F4F6F8`, r 6, 18 tall, 12 Semi Bold ink) at y 26, grey 16px chevron at x 324, level with the chip; all rows share these offsets; no status pill or meta line (Figma update 2026-11-19); spare rows show "Unassigned" in muted text with a grey "—" avatar |
 
 **Motion**
 | Interaction | Animation |
@@ -488,6 +505,8 @@ Header: Back on the left, ✎ edit (46, white) on the right. Back returns to the
 **Hero monitor float (loop, ping-pong)** — 2s `EASE_IN_AND_OUT`: translateY 0 → −10.
 
 **Glow breathe (loop, ping-pong)** — 2s `EASE_IN_AND_OUT`: 300px → 350px (centred), opacity 1 → 0.7.
+
+**Bottom blur** (`bottom-blur`, Figma 2026-12-06): x 0, y 731, 390×113, behind the assignment card. A progressive background blur (0 → 10) with a white fade (0 → 35%), so the hero gradient softens toward the bottom around the card. Code: the shared `BottomBlur` (`src/views/components/bottom-blur.tsx`, same as 01b), with the hero gradient wrapped in a `BlurTargetView` for Android.
 
 **Search bar** — *removed from `03 · Device Detail` (2026-11-19); kept here for reference.* (350×50, radius 25)
 
@@ -657,7 +676,13 @@ Positions are relative to the viewfinder (350×420). The line sweeps across the 
 
 ### 4.6 Admin (`05 · Admin`, `05a · Admin (Add user)`, `05b · Admin (User added)`)
 
-Same layout as Staff & Devices plus an **ADMIN** pill next to the logo and an **Add user** button.
+**Moved 2026-12-07:** the dashboard is now the same for staff and admins (`admin Dashboard` frame). The **ADMIN**
+badge and **Add user** live on the admin's own profile (`/profile/me`, §4.3): ADMIN badge under the meta line on the
+profile card, then an "Admin" section with an **Add user** row (68 tall, r 20, white; 48px `#E5EFFD` tile with the
+add-user icon, "Add user" 14 Semi Bold blue, "Create an account for a new staff member" 12 grey, chevron) above
+"Devices in use". The row opens the same sheet and toast described below. No Figma frame yet.
+
+Previously: same layout as Staff & Devices plus an **ADMIN** pill next to the logo and an **Add user** button.
 The current frames (2026-11-19) have no Access requests list, so in code "Add user" opens an empty
 sheet. Demo login: a Staff ID containing `admin` signs in as an admin.
 
@@ -693,6 +718,62 @@ month in that year (cross-fade 180 ms).
 | Tap the Date field | Calendar card (r 18, `#F4F6F8`, under the field +8) fades in 200 ms; the fields below slide down with `LinearTransition` GENTLE; the field shows the blue focus ring and the calendar icon turns blue. ‹ › change month (grid cross-fades 180 ms). Picking a day closes it (fade out 150 ms) |
 | Decline ✕ | Not wired in Figma. In code: same fade-out and slide-up as an approved card, without the toast or with a "Request declined" toast |
 | Role toggle | Selected knob slides `translateX` 0 ↔ 167, QUICK spring |
+
+---
+
+### 4.7 Stock (`06 · Stock`, `06a · Stock (Add toner)`, `06b · Stock (Add other product)`)
+
+Added 2026-12-07. Opened from **Stock** in the bottom nav (right slot) on both dashboards (`01c` and `admin Dashboard`),
+which no longer show **Profile** there. Stock is shown to staff and admins alike. In code, your profile now opens
+from the blue summary card on the dashboard (avatar + name).
+
+**Layout (390×844)**
+| Element | Position / size | Notes |
+|---|---|---|
+| "Inventory" / "Stock" / subtitle | x 25; y 52 / 67 / 103 | 13 Regular `#5A6672` / 28 Semi Bold ink (tracking −0.56) / 11 Regular `#5A6672` "Toner for printers and other supplies." |
+| + Add stock | x 254, y 72, 112×32, r 16, white, `shadow.row` | blue + (14, stroke 2.2) and "Add stock" 13 Semi Bold `#2F6FD6`; opens the sheet |
+| Summary tiles | 3 × 110×70, r 20, white, gap 10, y 130 | value 22 Semi Bold at (14,12): ink (items in stock), amber `#CC7A1F` (low stock), red `#D64545` (out of stock); label 11 Medium grey at (14,42) |
+| Search | x 20, y 214, 350×44, r 22, white | search icon 18 at (16,13); placeholder "Search toner, printer or product" 14 Regular grey; matches name, printer and category |
+| Filter chips | y 270, 32 tall, r 16, gap 8, padding 14 | All / Toner / Other products. Selected navy `#0E2433` + white 13 Semi Bold; others white + `#5A6672` 13 Medium |
+| List panel | x 5, y 318, 380 wide, `#E8EDF2`, top r 28, scrolls | section titles 13 Semi Bold `#5A6672` at +19 with "N items" 12 Regular grey right-aligned; first row 26 below the title |
+| Stock row | 350×64, r 20, white, gap 8 | icon tile 44 r 14 `#E8EDF2` at (10,10) with a 32px icon (`toner`, or a product icon); toner colour dot 12 with 2px white ring at (42,42); name 15 Semi Bold at (66,13); printer (toner) or "Category · Location" (other) 12 Regular grey at (66,34); both one line, truncated before the pill |
+| Stock pill | right inset 14, centred, 24 tall, r 12, padding 10 | 12 Semi Bold. **In stock** (qty > alert): `#E2F4E9` / `#219454` "N in stock". **Low** (0 < qty ≤ alert): `#FEEED9` / `#CC7A1F` "N left". **Out** (qty 0): `#FDECEC` / `#D64545` "Out of stock" |
+| Bottom nav | as §4.2 | Home left, Stock right (stacked-boxes icon 20, from Figma `icon/stock`). Current tab navy + Semi Bold label; the other `#5A6672` Regular |
+
+Toner colour dots: Black `#1F2933`, Cyan `#1FB6E0`, Magenta `#D6338A`, Yellow `#F2C230`.
+Pill colours are the existing tokens `PT.greenBg/green`, `PT.amberBg/amber`, `PT.dangerBg/danger`; the stock pill has
+no dot, unlike `StatusPill`.
+
+**Add-stock sheet (06a Toner / 06b Other product)** — same build as the Add-user sheet (§4.6): white, top r 32, handle
+40×5 at +10, title "Add stock" 22 Semi Bold at +32, labels 12 Medium grey 27 above their field, fields 342×36 r 14 `#F4F6F8`
+with 15 Regular text inset 14, 12 between a field and the next label. Top y 194 (toner) / 279 (other product).
+
+| Field | Toner (06a) | Other product (06b) |
+|---|---|---|
+| Product type | toggle 342×36, knob 167×28 r 11 inset 4: **Toner** \| Other product | same, **Other product** selected |
+| 2nd | For printer: dropdown, printer icon 18 + "Canon iR-ADV C3830 · PKNP4226" + ⌄ | Category: dropdown, e.g. "Accessories" |
+| 3rd | Toner model: text, e.g. "Canon C-EXV 49" | Product name: text, e.g. "USB-C cable 1m" |
+| 4th | Colour: 4 chips, each (342 − 3×6) ÷ 4 ≈ 81×32, r 16, `#F4F6F8`, dot 12 at (10,10), name 12 Medium at x 28. Selected `#E5EFFD`, 1.5px `#2F6FD6` border, blue Semi Bold text | — |
+| Quantity / Alert when below | two columns 165 wide, 12 apart. Quantity stepper: − / + white circles 28 at inset 4 (− grey, + blue), value 15 Semi Bold centred. Alert: number field | same |
+| Location | dropdown, e.g. "IT Store" | same |
+| Buttons | "Add to stock" 342×40 r 20 blue gradient, 16 Semi Bold white, 5 below Location; Cancel 44 tall, 15 Medium grey | same |
+
+Rules (code, not in Figma): quantity ≥ 1; alert ≥ 0; toner needs a printer, model and colour; other product needs a
+category and name. Adding an item that already exists (same printer + model + colour, or same category + name + location)
+adds to its quantity instead of creating a second row.
+
+**Motion**
+| Interaction | Animation |
+|---|---|
+| Entrance (on mount) | header y +12 fade, then summary tiles, search and chips (y +12 fade, 40 ms stagger), then rows "fall into place" like the device grid (§4.2, 40 ms stagger); `GENTLE`, starts 0.15s |
+| Filter chip tap | selected chip bg/text cross-fade `withTiming(180)`; list rows re-layout with `LinearTransition.springify()` `GENTLE`, removed rows `FadeOut` 150 ms |
+| Row press | `PressRow` (`views/components/list-parts.tsx`): scale 0.97, `QUICK` in / `GENTLE` out |
+| + Add stock | sheet `translateY` 844 → top with `GENTLE` spring; scrim (ink 45%) 0 → 1 over 250 ms |
+| Toner ↔ Other product | knob `translateX` 0 ↔ 167, `QUICK` spring; toner-only fields (For printer, Colour) fade out 150 ms / in 200 ms and the fields below slide with `LinearTransition` `GENTLE`; the sheet top springs between y 194 and 279 |
+| Colour chip tap | selected style cross-fades 150 ms; dot scales 1 → 1.2 → 1 (`BOUNCY`) |
+| Stepper − / + | value changes instantly; the tapped circle scales 0.9 on press (`QUICK`). − is disabled (opacity 0.4) at 1 |
+| Add to stock | sheet down 300 ms ease-out; new/updated row fades in (`FadeIn` 200 ms) or its pill cross-fades to the new count; toast "4 × Canon C-EXV 49 Black added" (as §4.6 toast) |
+| Cancel / scrim | sheet down 300 ms ease-out, scrim fades |
 
 ---
 

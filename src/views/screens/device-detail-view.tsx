@@ -1,5 +1,6 @@
+import { BlurTargetView } from 'expo-blur';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   cancelAnimation,
@@ -19,6 +20,7 @@ import { useFocusLoop } from '@/hooks/use-focus-loop';
 import type { DeviceStatus } from '@/models/device';
 import { PencilIcon } from '@/views/components/line-icons';
 import { SuccessToast } from '@/views/components/toast';
+import { BottomBlur, type BlurTarget } from '@/views/components/bottom-blur';
 import { ChevronLeft, Glow, HERO_STOPS, RoundButton, VGradient } from '@/views/components/primitives';
 
 const START = 100; // BOUNCY, after 0.1s (motion-spec §4.4)
@@ -39,6 +41,7 @@ export default function DeviceDetailView() {
   const { device, facts, printer, toast, assignee, statuses, status, setStatus, back, openAssignee, openEdit } =
     useDeviceController();
   const insets = useSafeAreaInsets();
+  const blurTarget: BlurTarget = useRef<ComponentRef<typeof View>>(null);
 
   const glowIn = useEntrance({ fade: true }, spring.bouncy, START);
   const dotsIn = useEntrance({ fade: true }, spring.bouncy, START + 40);
@@ -51,7 +54,12 @@ export default function DeviceDetailView() {
   return (
     <View style={styles.screen}>
       <StatusBar style="light" />
-      <VGradient stops={HERO_STOPS} />
+      {/* Android blurs only what's inside a BlurTargetView (expo-blur, SDK 58). */}
+      <BlurTargetView ref={blurTarget} style={StyleSheet.absoluteFill}>
+        <VGradient stops={HERO_STOPS} />
+      </BlurTargetView>
+      {/* Figma 03 bottom-blur: the same progressive blur as Device Users, behind the card (bottom 113px). */}
+      <BottomBlur target={blurTarget} style={styles.bottomBlur} />
 
       <View style={[styles.body, { paddingTop: insets.top + 11, paddingBottom: Math.max(insets.bottom, 16) }]}>
         {/* Header */}
@@ -199,6 +207,7 @@ function BreathingGlow() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: PT.heroBottom },
+  bottomBlur: { height: 113 },
   body: { flex: 1, paddingHorizontal: 20 },
   // Back sits above the title so the centred title can never cover its touch area.
   header: { height: 46, justifyContent: 'center', zIndex: 2 },

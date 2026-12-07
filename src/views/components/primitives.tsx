@@ -6,14 +6,23 @@ import { PT, shadow } from '@/constants/peritrack';
 
 /**
  * Linear gradient filling its parent. Vertical (top → bottom) by default, matching Figma's
- * rotated LINEAR fills; pass `diagonal` for top-left → bottom-right (scan FAB, blue buttons).
+ * rotated LINEAR fills; pass `diagonal` for top-left → bottom-right (scan FAB, blue buttons),
+ * or `horizontal` for left → right (Return all devices button).
  */
-export function VGradient({ stops, diagonal = false }: { stops: [offset: number, color: string][]; diagonal?: boolean }) {
+export function VGradient({
+  stops,
+  diagonal = false,
+  horizontal = false,
+}: {
+  stops: [offset: number, color: string][];
+  diagonal?: boolean;
+  horizontal?: boolean;
+}) {
   const id = useId();
   return (
     <Svg style={StyleSheet.absoluteFill} preserveAspectRatio="none" viewBox="0 0 1 1" pointerEvents="none">
       <Defs>
-        <LinearGradient id={id} x1="0" y1="0" x2={diagonal ? '1' : '0'} y2="1">
+        <LinearGradient id={id} x1="0" y1="0" x2={diagonal || horizontal ? '1' : '0'} y2={horizontal ? '0' : '1'}>
           {stops.map(([o, c]) => (
             <Stop key={o} offset={o} stopColor={c} />
           ))}

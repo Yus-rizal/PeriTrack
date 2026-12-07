@@ -46,3 +46,6 @@ example
 CLAUDE.md
 AGENTS.md
 .claude/
+
+# PHP API database password
+server/config.php

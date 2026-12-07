@@ -5,29 +5,32 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
 
 import { DeviceIcon, type DeviceKind } from '@/views/components/device-icon';
 import { spring } from '@/constants/motion';
 import { Inter, PT } from '@/constants/peritrack';
 
 const TILE = 56;
+const BAR_GREEN = '#3DD68C';
+const BAR_AMBER = '#F5B14C';
 
 type Props = {
   kind: DeviceKind;
   name: string;
-  /** Small grey line under the name. The 01 / 05 Figma frames (2026-11-28) leave it empty, so it's optional. */
-  meta?: string;
+  /** Devices of this type in use (green part of the bar). */
+  inUse: number;
+  /** Spare + in repair (amber part of the bar). */
+  other: number;
   onPress: () => void;
   style?: ViewStyle;
 };
 
 /**
- * Device card — Default / Hover (web pointer) / Pressed (docs/motion-spec.md §4.2).
- * `h` = hover progress (BOUNCY in, GENTLE out), `p` = press progress (QUICK in, GENTLE out).
- * Pressed wins over hover wherever the two disagree.
+ * Device card, Figma 01c · Staff & Devices (Dashboard): 149×88, icon tile on the left,
+ * name and an in-use / spare bar on the right.
+ * States as before (docs/motion-spec.md §4.2): `h` = hover (web), `p` = press; pressed wins.
  */
-export function DeviceCard({ kind, name, meta, onPress, style }: Props) {
+export function DeviceCard({ kind, name, inUse, other, onPress, style }: Props) {
   const h = useSharedValue(0);
   const p = useSharedValue(0);
 
@@ -35,12 +38,11 @@ export function DeviceCard({ kind, name, meta, onPress, style }: Props) {
     backgroundColor: interpolateColor(p.get(), [0, 1], [PT.white, PT.navy]),
   }));
 
-  // 1.5px blue border on hover only; none while pressed.
   const borderStyle = useAnimatedStyle(() => ({
     opacity: h.get() * (1 - p.get()),
   }));
 
-  // Tile is centred at (42,42) in every state: 56 → 62 (hover) / 50 (pressed); radius scales with it.
+  // Tile stays centred: 56 → 62 (hover) / 50 (pressed).
   const tileStyle = useAnimatedStyle(() => {
     const hv = h.get() * (1 - p.get());
     return {
@@ -52,30 +54,17 @@ export function DeviceCard({ kind, name, meta, onPress, style }: Props) {
     transform: [{ rotate: `${-12 * h.get() * (1 - p.get())}deg` }],
   }));
 
-  const goStyle = useAnimatedStyle(() => {
-    const hover = interpolateColor(h.get(), [0, 1], [PT.soft, PT.blue]);
-    return { backgroundColor: interpolateColor(p.get(), [0, 1], [hover, PT.navyPressedGo]) };
-  });
-
-  // Chevron x: 138 → 141 (hover) / 142 (pressed); ink → white.
-  const chevronMove = useAnimatedStyle(() => ({
-    transform: [{ translateX: 3 * h.get() * (1 - p.get()) + 4 * p.get() }],
-  }));
-  const chevronWhite = useAnimatedStyle(() => ({
-    opacity: Math.min(1, Math.max(h.get(), p.get())),
-  }));
-
   const nameStyle = useAnimatedStyle(() => ({
     color: interpolateColor(p.get(), [0, 1], [PT.ink, PT.white]),
   }));
-  const metaStyle = useAnimatedStyle(() => ({
-    color: interpolateColor(p.get(), [0, 1], [PT.grey, PT.greyOnNavy]),
-  }));
+
+  const total = inUse + other;
+  const label = other > 0 ? `${name}, ${inUse} in use, ${other} spare or in repair` : `${name}, ${inUse} in use`;
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={meta ? `${name}, ${meta}` : name}
+      accessibilityLabel={label}
       onHoverIn={() => h.set(withSpring(1, spring.bouncy))}
       onHoverOut={() => h.set(withSpring(0, spring.gentle))}
       onPressIn={() => p.set(withSpring(1, spring.quick))}
@@ -88,23 +77,14 @@ export function DeviceCard({ kind, name, meta, onPress, style }: Props) {
           <DeviceIcon kind={kind} />
         </Animated.View>
 
-        <Animated.View style={[styles.go, goStyle]}>
-          <Animated.View style={[styles.chevron, chevronMove]}>
-            <Chevron color={PT.ink} />
-            <Animated.View style={[StyleSheet.absoluteFill, chevronWhite]}>
-              <Chevron color={PT.white} />
-            </Animated.View>
-          </Animated.View>
-        </Animated.View>
-
         <Animated.Text style={[styles.name, nameStyle]} numberOfLines={1}>
           {name}
         </Animated.Text>
-        {!!meta && (
-          <Animated.Text style={[styles.meta, metaStyle]} numberOfLines={1}>
-            {meta}
-          </Animated.Text>
-        )}
+
+        <View style={styles.bar}>
+          {total > 0 && <View style={[styles.green, { flex: inUse }]} />}
+          {other > 0 && <View style={[styles.amber, { flex: other }]} />}
+        </View>
 
         <Animated.View pointerEvents="none" style={[styles.border, borderStyle]} />
       </Animated.View>
@@ -112,20 +92,9 @@ export function DeviceCard({ kind, name, meta, onPress, style }: Props) {
   );
 }
 
-function Chevron({ color }: { color: string }) {
-  // 5×10 stroke path, padded by the stroke width so round caps aren't clipped.
-  return (
-    <View style={{ width: 9, height: 14 }}>
-      <Svg width={9} height={14} viewBox="-2 -2 9 14">
-        <Path d="M 0 0 L 5 5 L 0 10" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      </Svg>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   card: {
-    height: 124,
+    height: 88,
     borderRadius: 22,
     borderCurve: 'continuous',
   },
@@ -138,41 +107,35 @@ const styles = StyleSheet.create({
   },
   tile: {
     position: 'absolute',
-    left: 14,
-    top: 14,
+    left: 10,
+    top: 16,
     width: TILE,
     height: TILE,
-    borderRadius: 16,
+    borderRadius: 20,
     borderCurve: 'continuous',
     backgroundColor: PT.tile,
   },
-  icon: { position: 'absolute', left: 22, top: 22, width: 40, height: 40 },
-  go: {
-    position: 'absolute',
-    right: 14,
-    top: 14,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-  },
-  // Figma chevron sits at (13,10) inside the 30px circle; −2 compensates for the stroke padding.
-  chevron: { position: 'absolute', left: 11, top: 8, width: 9, height: 14 },
+  icon: { position: 'absolute', left: 18, top: 24, width: 40, height: 40 },
   name: {
     position: 'absolute',
-    left: 14,
-    right: 14,
-    top: 80,
+    left: 74,
+    right: 12,
+    top: 18,
     fontFamily: Inter.semibold,
     fontSize: 15,
     lineHeight: 18,
   },
-  meta: {
+  bar: {
     position: 'absolute',
-    left: 14,
-    right: 14,
-    top: 100,
-    fontFamily: Inter.regular,
-    fontSize: 12,
-    lineHeight: 15,
+    left: 74,
+    right: 16,
+    top: 58,
+    height: 4,
+    borderRadius: 2,
+    overflow: 'hidden',
+    flexDirection: 'row',
+    backgroundColor: PT.tile,
   },
+  green: { backgroundColor: BAR_GREEN },
+  amber: { backgroundColor: BAR_AMBER },
 });

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   interpolate,
@@ -12,13 +12,14 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 
 import { ease, spring } from '@/constants/motion';
-import { PT } from '@/constants/peritrack';
+import { Inter, PT } from '@/constants/peritrack';
 import { useEntrance } from '@/hooks/use-entrance';
 import { useFocusLoop } from '@/hooks/use-focus-loop';
 import { BLUE_STOPS, ScanGlyph, VGradient } from '@/views/components/primitives';
+import { StockIcon } from '@/views/components/stock-icons';
 
 const NAV_MIN_HEIGHT = 88;
 const FAB_RING = 86;
@@ -31,33 +32,47 @@ export function useNavHeight() {
 }
 
 type Props = {
+  /** The tab this screen is: navy icon + Semi Bold label; the other tab is grey. */
+  active: 'home' | 'stock';
   onHome?: () => void;
-  onProfile: () => void;
+  onStock?: () => void;
   onScan: () => void;
   /** Delay before the FAB springs up from below the nav (entrance). */
   fabDelay?: number;
 };
 
-/** Fixed bottom nav with the centred scan FAB (Figma: bottom-nav + fab/scan). */
-export function BottomNav({ onHome, onProfile, onScan, fabDelay = 0 }: Props) {
+/** Fixed bottom nav with the centred scan FAB (Figma 01c / 06: Home · scan · Stock). */
+export function BottomNav({ active, onHome, onStock, onScan, fabDelay = 0 }: Props) {
   const height = useNavHeight();
+  const homeOn = active === 'home';
 
   return (
     <>
       <View style={[styles.nav, { height }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Home" accessibilityState={{ selected: true }} onPress={onHome} hitSlop={12} style={styles.home}>
+        <Pressable
+          accessibilityRole="tab"
+          accessibilityLabel="Home"
+          accessibilityState={{ selected: homeOn }}
+          onPress={homeOn ? undefined : onHome}
+          hitSlop={12}
+          style={styles.home}>
           <Svg width={20} height={21} viewBox="0 0 20 20.5">
             <Path
               d="M 0 8.5 L 10 0 L 20 8.5 L 20 18.5 C 20 19.83 19.33 20.5 18 20.5 L 2 20.5 C 0.67 20.5 0 19.83 0 18.5 L 0 8.5 Z"
-              fill={PT.navy}
+              fill={homeOn ? PT.navy : PT.navIcon}
             />
           </Svg>
+          <Text style={[styles.label, homeOn && styles.labelOn]}>Home</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Profile" onPress={onProfile} hitSlop={12} style={styles.user}>
-          <Svg width={24} height={24} viewBox="-12 -13 24 24">
-            <Circle cx={0} cy={-6} r={5} stroke={PT.navIcon} strokeWidth={2} fill="none" />
-            <Path d="M -9 9 A 9 8 0 0 1 9 9 Z" stroke={PT.navIcon} strokeWidth={2} strokeLinejoin="round" fill="none" />
-          </Svg>
+        <Pressable
+          accessibilityRole="tab"
+          accessibilityLabel="Stock"
+          accessibilityState={{ selected: !homeOn }}
+          onPress={homeOn ? onStock : undefined}
+          hitSlop={12}
+          style={styles.stock}>
+          <StockIcon color={homeOn ? PT.navIcon : PT.navy} />
+          <Text style={[styles.label, !homeOn && styles.labelOn]}>Stock</Text>
         </Pressable>
       </View>
       {/* FAB centre sits 7px above the nav's top edge. */}
@@ -180,9 +195,11 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
     boxShadow: '0 -6px 20px rgba(13, 26, 38, 0.08)',
   },
-  home: { position: 'absolute', left: 60, top: 23 },
-  // Figma user icon is centred 70px from the right edge, 34px from the nav top.
-  user: { position: 'absolute', right: 58, top: 22 },
+  // Icons with their labels (13, Figma 01c / 06) centred under them: Home at x 70, Stock 70px from the right.
+  home: { position: 'absolute', left: 40, width: 60, top: 23, alignItems: 'center' },
+  stock: { position: 'absolute', right: 40, width: 60, top: 23, alignItems: 'center', gap: 1 },
+  label: { fontFamily: Inter.regular, fontSize: 13, lineHeight: 16, color: PT.navIcon },
+  labelOn: { fontFamily: Inter.semibold, color: PT.navy },
   fabWrap: {
     position: 'absolute',
     alignSelf: 'center',

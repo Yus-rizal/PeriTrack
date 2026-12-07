@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import {
   BackHandler,
   KeyboardAvoidingView,
@@ -15,13 +15,13 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ease, spring } from '@/constants/motion';
-import { Inter, PT, shadow } from '@/constants/peritrack';
+import { Inter, PT } from '@/constants/peritrack';
 import type { useAddUserController } from '@/controllers/use-add-user-controller';
-import type { UserRole } from '@/models/staff';
 import { DateField, gentleLayout } from '@/views/components/date-field';
 import { Dropdown } from '@/views/components/dropdown';
 import { DeptBadge } from '@/views/components/list-parts';
 import { BLUE_STOPS, VGradient } from '@/views/components/primitives';
+import { SegmentedToggle } from '@/views/components/segmented-toggle';
 
 type Controller = ReturnType<typeof useAddUserController>;
 
@@ -128,7 +128,7 @@ export function AddUserSheet({ c }: { c: Controller }) {
               />
 
               <Text style={styles.label}>Role</Text>
-              <RoleToggle value={c.role} options={c.roles} onChange={c.setRole} />
+              <SegmentedToggle value={c.role} options={c.roles} onChange={c.setRole} />
 
               {c.error && <Text style={styles.error}>{c.error}</Text>}
 
@@ -188,53 +188,6 @@ function Field({
   );
 }
 
-/** Staff / Admin / Intern segmented control — the white knob slides with the QUICK spring. */
-function RoleToggle({
-  value,
-  options,
-  onChange,
-}: {
-  value: UserRole;
-  options: { value: UserRole; label: string }[];
-  onChange: (r: UserRole) => void;
-}) {
-  const [width, setWidth] = useState(0);
-  const knobW = Math.max(0, (width - 8) / options.length);
-  const index = Math.max(
-    0,
-    options.findIndex((o) => o.value === value),
-  );
-  const pos = useSharedValue(index);
-
-  useEffect(() => {
-    pos.set(withSpring(index, spring.quick));
-  }, [index, pos]);
-
-  const knob = useAnimatedStyle(() => ({
-    width: knobW,
-    transform: [{ translateX: pos.get() * knobW }],
-  }));
-
-  return (
-    <View style={styles.segment} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} accessibilityRole="radiogroup">
-      {width > 0 && <Animated.View style={[styles.knob, knob]} />}
-      {options.map((o) => {
-        const selected = value === o.value;
-        return (
-          <Pressable
-            key={o.value}
-            accessibilityRole="radio"
-            accessibilityState={{ selected }}
-            onPress={() => onChange(o.value)}
-            style={styles.option}>
-            <Text style={[styles.optionText, selected && styles.optionTextOn]}>{o.label}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
 // Measurements from Figma 05a · Admin (Add user), 2026-11-26: compact 36px fields, 12 label→field, 12 field→next label.
 const styles = StyleSheet.create({
   scrim: { backgroundColor: 'rgba(14, 27, 38, 0.45)' },
@@ -280,25 +233,6 @@ const styles = StyleSheet.create({
   },
   // Dropdown restyled to the sheet's compact field; the menu is the 03f department list.
   dropdown: { height: 36, backgroundColor: PT.bg },
-  segment: {
-    height: 36,
-    borderRadius: 14,
-    backgroundColor: PT.bg,
-    flexDirection: 'row',
-    padding: 4,
-  },
-  knob: {
-    position: 'absolute',
-    left: 4,
-    top: 4,
-    height: 29,
-    borderRadius: 11,
-    backgroundColor: PT.white,
-    boxShadow: shadow.segment,
-  },
-  option: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  optionText: { fontFamily: Inter.medium, fontSize: 14, color: PT.grey },
-  optionTextOn: { fontFamily: Inter.semibold, color: PT.ink },
   error: {
     marginTop: 12,
     fontFamily: Inter.medium,

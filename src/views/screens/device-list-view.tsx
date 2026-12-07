@@ -1,8 +1,12 @@
-import { StatusBar } from 'expo-status-bar';
+import RNMaskedView from '@react-native-masked-view/masked-view';
+import { BlurTargetView, BlurView } from 'expo-blur';
 import { Image } from 'expo-image';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useRef, type ComponentRef, type ComponentType, type ReactElement, type RefObject } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewProps } from 'react-native';
 import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { spring } from '@/constants/motion';
 import { Inter, PT, shadow } from '@/constants/peritrack';
@@ -17,6 +21,10 @@ import { ChevronLeft, RoundButton } from '@/views/components/primitives';
 // 3D funnel icon (from filter.jpeg), cropped to its rounded square: assets/images/filter.
 const FILTER_ICON = require('@/assets/images/filter/filter.png');
 
+// masked-view 0.3.2 ships class-style typings that don't match React 19's JSX types; same component, typed props.
+const MaskedView = RNMaskedView as unknown as ComponentType<ViewProps & { maskElement: ReactElement }>;
+type BlurTarget = RefObject<ComponentRef<typeof View> | null>;
+
 const START = 100;
 const STAGGER = 40;
 
@@ -27,6 +35,7 @@ export default function DeviceListView() {
   const c = useDeviceListController();
   const insets = useSafeAreaInsets();
 
+  const blurTarget: BlurTarget = useRef<ComponentRef<typeof View>>(null);
   const headerIn = useEntrance({ y: 12, fade: true }, spring.gentle, START);
   const searchIn = useEntrance({ fade: true }, spring.gentle, START + 40);
 
@@ -72,36 +81,74 @@ export default function DeviceListView() {
             />
           </View>
         </Animated.View>
-
-        <Animated.View style={[styles.search, searchIn]}>
-          <SearchIcon />
-          <TextInput
-            style={styles.searchInput}
-            value={c.query}
-            onChangeText={c.setQuery}
-            placeholder="Search staff or asset name"
-            placeholderTextColor={PT.grey}
-            autoCorrect={false}
-            returnKeyType="search"
-            clearButtonMode="while-editing"
-            selectionColor={PT.blue}
-            accessibilityLabel="Search staff or asset name"
-          />
-        </Animated.View>
       </View>
 
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={[styles.list, { paddingBottom: Math.max(insets.bottom, 12) + 16 }]}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        showsVerticalScrollIndicator={false}>
-        {c.rows.map((row, i) => (
-          <UserRow key={row.device.id} row={row} index={i} onPress={() => c.openDevice(row.device.id)} />
-        ))}
-        {c.rows.length === 0 && <Text style={styles.empty}>{c.emptyText}</Text>}
-      </ScrollView>
+      {/* Figma 01b (2026-12-06): the list panel stays still; the search bar and rows scroll inside it. */}
+      <View style={styles.panel}>
+        {/* Android blurs only what's inside a BlurTargetView (expo-blur, SDK 58). */}
+        <BlurTargetView ref={blurTarget} style={styles.scroll}>
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 12) + 16 }]}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            showsVerticalScrollIndicator={false}>
+            <Animated.View style={[styles.search, searchIn]}>
+              <SearchIcon />
+              <TextInput
+                style={styles.searchInput}
+                value={c.query}
+                onChangeText={c.setQuery}
+                placeholder="Search staff or asset name"
+                placeholderTextColor={PT.grey}
+                autoCorrect={false}
+                returnKeyType="search"
+                clearButtonMode="while-editing"
+                selectionColor={PT.blue}
+                accessibilityLabel="Search staff or asset name"
+              />
+            </Animated.View>
+            {c.rows.map((row, i) => (
+              <UserRow key={row.device.id} row={row} index={i} onPress={() => c.openDevice(row.device.id)} />
+            ))}
+            {c.rows.length === 0 && <Text style={styles.empty}>{c.emptyText}</Text>}
+          </ScrollView>
+        </BlurTargetView>
+        {/* Rendered after the list so the blur keeps updating as the rows scroll (expo-blur known issue). */}
+        <BottomBlur target={blurTarget} />
+      </View>
     </View>
+  );
+}
+
+/**
+ * Figma 01b user-list: progressive layer blur, 0 at 83.5% of the list's height rising to 10px at the bottom.
+ * expo-blur only blurs evenly, so a gradient mask fades the blur in from clear to full strength.
+ */
+function BottomBlur({ target }: { target: BlurTarget }) {
+  return (
+    <MaskedView
+      pointerEvents="none"
+      style={styles.bottomBlur}
+      maskElement={
+        <Svg style={StyleSheet.absoluteFill} preserveAspectRatio="none" viewBox="0 0 1 1">
+          <Defs>
+            <LinearGradient id="bottomBlurMask" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset={0} stopColor="#000" stopOpacity={0} />
+              <Stop offset={1} stopColor="#000" stopOpacity={1} />
+            </LinearGradient>
+          </Defs>
+          <Rect width={1} height={1} fill="url(#bottomBlurMask)" />
+        </Svg>
+      }>
+      <BlurView
+        intensity={30}
+        tint="light"
+        blurTarget={target}
+        blurMethod="dimezisBlurViewSdk31Plus"
+        style={StyleSheet.absoluteFill}
+      />
+    </MaskedView>
   );
 }
 
@@ -114,7 +161,7 @@ function UserRow({ row, index, onPress }: { row: DeviceListRow; index: number; o
   return (
     <Animated.View style={entrance} layout={rowLayout} exiting={FadeOut.duration(150)}>
       <PressRow label={`${name}, ${device.model}, ${device.id}, ${pill.label}`} onPress={onPress} style={styles.row}>
-        <InitialsAvatar id={assignee?.id ?? null} initials={assignee?.initials ?? ''} />
+        <InitialsAvatar id={assignee?.id ?? null} initials={assignee?.initials ?? ''} size={40} />
         <View style={styles.rowMain}>
           <Text style={[styles.name, !assignee && styles.nameMuted]} numberOfLines={1}>
             {name}
@@ -173,10 +220,13 @@ const styles = StyleSheet.create({
   },
   // Figma 2026-11-28: 20 Semi Bold, centred on the tile; the "15 laptops" subtitle was removed.
   title: { flex: 1, minWidth: 0, fontFamily: Inter.semibold, fontSize: 20, lineHeight: 26, color: PT.ink },
+  // Search: 350×48, top corners 30, bottom 24 (Figma 01b search-bar), 16 below the panel's top.
   search: {
-    marginTop: 16,
     height: 48,
-    borderRadius: 24,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
     backgroundColor: PT.white,
     boxShadow: shadow.row,
     flexDirection: 'row',
@@ -186,21 +236,40 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   searchInput: { flex: 1, height: '100%', paddingVertical: 0, fontFamily: Inter.regular, fontSize: 14, color: PT.ink },
+  // Figma 01b list-bg: a fixed #E8EDF2 panel 6 below the icon tile (y 182, Figma 2026-12-06), 380 wide (5 from each screen
+  // edge), top corners 30, down to the bottom of the screen. It doesn't move; it clips the search bar and
+  // rows as they scroll up under its rounded top.
+  panel: {
+    flex: 1,
+    marginTop: 6,
+    marginHorizontal: 5,
+    backgroundColor: PT.tile,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+  },
   scroll: { flex: 1 },
-  list: { paddingHorizontal: 20, paddingTop: 7, gap: 8 },
+  // Figma blur runs from 83.5% of user-list (y 164–844) to its bottom: the last 113px of the screen.
+  // Touches pass through to the rows.
+  bottomBlur: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 113 },
+  // Search bar 16 inside the panel (y 198), then compact 350×50 rows, 11 apart and 11 below the search bar.
+  // Every row uses the row/1 (Lisa) offsets so names, tags and chevrons line up down the list.
+  scrollContent: { paddingTop: 16, paddingHorizontal: 15, gap: 11 },
   row: {
-    height: 82,
+    height: 50,
     borderRadius: 20,
     borderCurve: 'continuous',
     backgroundColor: PT.white,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: 14,
-    paddingRight: 14,
-    gap: 12,
+    paddingLeft: 6,
+    paddingRight: 10,
+    gap: 17,
   },
-  rowMain: { flex: 1, gap: 9 },
-  name: { fontFamily: Inter.semibold, fontSize: 15, color: PT.ink },
+  // Name at y 5, asset-tag chip 3 below it (y 26).
+  rowMain: { flex: 1, alignSelf: 'stretch', paddingTop: 5, gap: 3 },
+  name: { fontFamily: Inter.semibold, fontSize: 15, lineHeight: 18, color: PT.ink },
   nameMuted: { color: PT.grey },
   tag: {
     alignSelf: 'flex-start',
@@ -211,6 +280,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tagText: { fontFamily: Inter.semibold, fontSize: 12, color: PT.ink },
-  rowEnd: { alignSelf: 'stretch', justifyContent: 'flex-end', paddingBottom: 21 },
+  // Chevron 16×16 level with the chip: y 26, so 8 from the row's bottom.
+  rowEnd: { alignSelf: 'stretch', justifyContent: 'flex-end', paddingBottom: 8 },
   empty: { marginTop: 24, textAlign: 'center', fontFamily: Inter.regular, fontSize: 14, color: PT.grey },
 });

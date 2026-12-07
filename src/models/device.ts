@@ -4,7 +4,7 @@
  * No React, no UI: views and controllers read devices only through this file.
  */
 
-export type DeviceKind = 'monitor' | 'desktop' | 'laptop' | 'tablet' | 'wyse' | 'printer' | 'docking';
+export type DeviceKind = 'monitor' | 'desktop' | 'laptop' | 'tablet' | 'wyse' | 'printer' | 'projector' | 'docking';
 
 export type DeviceStatus = 'spare' | 'in-use' | 'faulty';
 
@@ -94,14 +94,16 @@ export const DEVICE_STATUSES: { key: DeviceStatus; label: string }[] = [
   { key: 'faulty', label: 'Faulty' },
 ];
 
-// Stock counts from the Figma frame "01 · Staff & Devices" (sample values).
+// Cards in the order of the Figma dashboards (01c / admin Dashboard, 2026-12-07); counts are sample values.
+// Toner moved to Stock (models/stock.ts); its card was replaced by Projector.
 const CATEGORIES: DeviceCategory[] = [
+  { id: 'laptop', name: 'Laptop', plural: 'laptops', inUse: 12, spare: 3 },
   { id: 'monitor', name: 'Monitor', plural: 'monitors', inUse: 15, spare: 3 },
   { id: 'desktop', name: 'Desktop', plural: 'desktops', inUse: 8, spare: 1 },
-  { id: 'laptop', name: 'Laptop', plural: 'laptops', inUse: 12, spare: 3 },
   { id: 'tablet', name: 'Tablet', plural: 'tablets', inUse: 5, spare: 1 },
   { id: 'wyse', name: 'Wyse', plural: 'Wyse terminals', inUse: 7 },
   { id: 'printer', name: 'Printer', plural: 'printers', inUse: 3, repair: 1 },
+  { id: 'projector', name: 'Projector', plural: 'projectors', inUse: 4, spare: 1 },
   { id: 'docking', name: 'Docking', plural: 'docks', inUse: 10, spare: 1 },
 ];
 
@@ -110,6 +112,10 @@ const CATEGORIES: DeviceCategory[] = [
 const DEVICES: Device[] = [
   // Laptops (01b · Laptop Users)
   { id: 'MYPKNLTDB9M4M3', kind: 'laptop', model: 'Lenovo ThinkPad T14', chip: '14" Laptop', status: 'in-use', serial: 'PF-3Z8', location: 'Block A Logistic', assigneeId: 'LOG-0142', since: '14 Mar 2025' },
+  // Rest of the Logistic team (03e Assigned to), so every sample user holds a laptop.
+  { id: 'MYPKNLT0145', kind: 'laptop', model: 'Dell Latitude 5440', chip: '14" Laptop', status: 'in-use', serial: 'DL-5L6', location: 'Block A Logistic', assigneeId: 'LOG-0118', since: '6 Jun 2022' },
+  { id: 'MYPKNLT0151', kind: 'laptop', model: 'Lenovo ThinkPad T14', chip: '14" Laptop', status: 'in-use', serial: 'PF-4C3', location: 'Block A Logistic', assigneeId: 'LOG-0127', since: '19 Sep 2023' },
+  { id: 'MYPKNLT0156', kind: 'laptop', model: 'HP EliteBook 840', chip: '14" Laptop', status: 'in-use', serial: 'HP-8D1', location: 'Block A Logistic', assigneeId: 'LOG-0133', since: '2 Jan 2024' },
   { id: 'MYPKNLT0118', kind: 'laptop', model: 'Dell Latitude 5440', chip: '14" Laptop', status: 'in-use', serial: 'DL-5K1', location: 'Floor 3 Finance', assigneeId: 'FIN-0174', since: '6 Jan 2025' },
   { id: 'MYPKNLT0121', kind: 'laptop', model: 'Lenovo ThinkPad T14', chip: '14" Laptop', status: 'in-use', serial: 'PF-4A2', location: 'Floor 2 HR', assigneeId: 'HR-0045', since: '20 Feb 2025' },
   { id: 'MYPKNLT0127', kind: 'laptop', model: 'Dell Latitude 5440', chip: '14" Laptop', status: 'in-use', serial: 'DL-5K7', location: 'Floor 4 IT', assigneeId: 'IT-0063', since: '2 Dec 2024' },
@@ -130,6 +136,10 @@ const DEVICES: Device[] = [
   { id: 'MYPKNPR0007', kind: 'printer', model: 'HP LaserJet M404', chip: 'Printer', status: 'faulty', serial: 'VNB-3R', location: 'Floor 3 Finance', assigneeId: null, since: '14 Mar 2025' },
   { id: 'MYPKNDK0077', kind: 'docking', model: 'Dell WD19S Dock', chip: 'Docking station', status: 'in-use', serial: 'WD-19S', location: 'Floor 3 Finance', assigneeId: 'FIN-0231', since: '2 Apr 2025' },
   { id: 'MYPKNDK0081', kind: 'docking', model: 'Dell WD19S Dock', chip: 'Docking station', status: 'in-use', serial: 'WD-19T', location: 'Block A Logistic', assigneeId: 'LOG-0142', since: '14 Mar 2025' },
+  // Projectors (stand-ins): meeting rooms and one spare in the IT store.
+  { id: 'MYPKNPJ0004', kind: 'projector', model: 'Epson EB-X51', chip: 'Projector', status: 'in-use', serial: 'EPX-51A', location: 'Floor 2 HR', assigneeId: 'HR-0045', since: '12 Aug 2025' },
+  { id: 'MYPKNPJ0007', kind: 'projector', model: 'Epson EB-X51', chip: 'Projector', status: 'in-use', serial: 'EPX-51D', location: 'Floor 1 Sales', assigneeId: 'SAL-0031', since: '5 Feb 2026' },
+  { id: 'MYPKNPJ0009', kind: 'projector', model: 'BenQ MW560', chip: 'Projector', status: 'spare', serial: 'BQ-560K', location: 'IT Store', assigneeId: null, since: '20 Oct 2026' },
   // Scan Asset Tag frame: label MYPKNTCHR022V3 → "Logitech MX Keys · Matched"
   { id: 'MYPKNTCHR022V3', kind: 'keyboard', model: 'Logitech MX Keys', chip: 'Keyboard', status: 'in-use', serial: 'LGT-087', location: 'Block A Logistic', assigneeId: 'LOG-0142', since: '14 Mar 2025' },
 ];

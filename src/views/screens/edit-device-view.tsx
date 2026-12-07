@@ -28,6 +28,7 @@ import { DateField } from '@/views/components/date-field';
 import { DeviceIcon } from '@/views/components/device-icon';
 import { Dropdown, LeadingTile } from '@/views/components/dropdown';
 import { FocusRing } from '@/views/components/focus-ring';
+import { GreenOverlay, useGreenPress } from '@/views/components/green-press';
 import { CloseIcon, ImageAddIcon, UnassignIcon } from '@/views/components/line-icons';
 import { DeptBadge, InitialsAvatar } from '@/views/components/list-parts';
 import { BLUE_STOPS, RoundButton, VGradient } from '@/views/components/primitives';
@@ -432,8 +433,10 @@ function UnassignButton({ onPress }: { onPress: () => void }) {
   );
 }
 
+/** Turns green when tapped and stays green while saving (green-press.tsx). */
 function SaveButton({ saving, onPress }: { saving: boolean; onPress: () => void }) {
   const p = useSharedValue(0);
+  const green = useGreenPress(saving);
   const scale = useAnimatedStyle(() => ({ transform: [{ scale: 1 - 0.03 * p.get() }] }));
   return (
     <Pressable
@@ -442,10 +445,17 @@ function SaveButton({ saving, onPress }: { saving: boolean; onPress: () => void 
       accessibilityState={{ busy: saving, disabled: saving }}
       disabled={saving}
       onPress={onPress}
-      onPressIn={() => p.set(withSpring(1, spring.quick))}
-      onPressOut={() => p.set(withSpring(0, spring.gentle))}>
+      onPressIn={() => {
+        p.set(withSpring(1, spring.quick));
+        green.onPressIn();
+      }}
+      onPressOut={() => {
+        p.set(withSpring(0, spring.gentle));
+        green.onPressOut();
+      }}>
       <Animated.View style={[styles.save, scale]}>
         <VGradient stops={BLUE_STOPS} diagonal />
+        <GreenOverlay style={green.style} />
         {saving ? <ActivityIndicator color={PT.white} /> : <Text style={styles.saveText}>Save changes</Text>}
       </Animated.View>
     </Pressable>
