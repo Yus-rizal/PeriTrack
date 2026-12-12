@@ -1,7 +1,7 @@
 /**
  * MODEL · Stock
  * Consumables and spare products kept in store: toner for printers, and any other product (cables, mice…).
- * No React, no UI. In memory until there is a backend. Figma: 06 · Stock, 06a / 06b Add stock.
+ * No React, no UI. In memory until there is a backend. Figma: 06 · Stock, 06a / 06b Add stock, 06d Use stock.
  */
 import { getDevicesByKind, getLocations } from '@/models/device';
 
@@ -10,7 +10,7 @@ export type TonerColour = 'Black' | 'Cyan' | 'Magenta' | 'Yellow';
 export const TONER_COLOURS: TonerColour[] = ['Black', 'Cyan', 'Magenta', 'Yellow'];
 
 /** Categories offered for "Other product" (06b). */
-export const STOCK_CATEGORIES = ['Accessories', 'Cables', 'Peripherals', 'Spare parts', 'Office supplies'];
+export const STOCK_CATEGORIES = ['Cables', 'Mouse', 'Keyboard ', 'Other'] as const;
 
 export type StockItem = {
   id: string;
@@ -30,6 +30,26 @@ export type StockItem = {
 
 /** In stock / Low / Out, for the row pill (motion-spec §4.7). */
 export type StockLevel = 'ok' | 'low' | 'out';
+
+/** Stock list sections (Figma 06 · Stock), in display order. Other products are grouped by their name. */
+export type StockGroup = 'toner' | 'cables' | 'mouse' | 'keyboard' | 'other';
+export const STOCK_GROUPS: { key: StockGroup; title: string }[] = [
+  { key: 'toner', title: 'Toner' },
+  { key: 'cables', title: 'Cables' },
+  { key: 'mouse', title: 'Mouse' },
+  { key: 'keyboard', title: 'Keyboard' },
+  { key: 'other', title: 'Other products' },
+];
+
+/** Also catches bare model codes such as "Dell KB216d1" (keyboard) and "Dell MS116t1" (mouse). */
+export function stockGroup(item: Pick<StockItem, 'type' | 'name'>): StockGroup {
+  if (item.type === 'toner') return 'toner';
+  const n = item.name.toLowerCase();
+  if (/cable|charger|adapter|hdmi|usb/.test(n)) return 'cables';
+  if (/keyboard|\bkb\d/.test(n)) return 'keyboard';
+  if (/mouse|\bms\d/.test(n)) return 'mouse';
+  return 'other';
+}
 
 export function stockLevel(item: StockItem): StockLevel {
   if (item.quantity <= 0) return 'out';
@@ -59,7 +79,7 @@ export function getStockLocations(): string[] {
 }
 
 // Sample stock from the Figma frame 06 · Stock (2026-12-07).
-let nextId = 7;
+let nextId = 10;
 const ITEMS: StockItem[] = [
   { id: 'STK-1', type: 'toner', name: 'Canon C-EXV 49', colour: 'Black', printerId: 'PKNP4226', location: 'IT Store', quantity: 8, alertBelow: 2 },
   { id: 'STK-2', type: 'toner', name: 'Canon C-EXV 49', colour: 'Cyan', printerId: 'PKNP4226', location: 'IT Store', quantity: 2, alertBelow: 2 },
@@ -67,15 +87,26 @@ const ITEMS: StockItem[] = [
   { id: 'STK-4', type: 'toner', name: 'HP 59A', colour: 'Black', printerId: 'MYPKNPR0007', location: 'IT Store', quantity: 12, alertBelow: 3 },
   { id: 'STK-5', type: 'other', name: 'USB-C cable 1m', category: 'Accessories', location: 'IT Store', quantity: 25, alertBelow: 5 },
   { id: 'STK-6', type: 'other', name: 'Wireless mouse', category: 'Accessories', location: 'IT Store', quantity: 6, alertBelow: 2 },
+  { id: 'STK-7', type: 'other', name: 'Wired mouse', category: 'Accessories', location: 'IT Store', quantity: 6, alertBelow: 2 },
+  { id: 'STK-8', type: 'other', name: 'Wireless keyboard', category: 'Accessories', location: 'IT Store', quantity: 6, alertBelow: 2 },
+  { id: 'STK-9', type: 'other', name: 'Wired keyboard', category: 'Accessories', location: 'IT Store', quantity: 6, alertBelow: 2 },
 ];
 
 export function getStock(): StockItem[] {
   return ITEMS;
 }
 
-// Change signal so the Stock screen re-reads after an add.
+export function getStockItem(id: string): StockItem | undefined {
+  return ITEMS.find((i) => i.id === id);
+}
+
+// Change signal so the Stock screen re-reads after an add or a take.
 let version = 0;
 const listeners = new Set<() => void>();
+function changed() {
+  version++;
+  listeners.forEach((l) => l());
+}
 export function subscribeStock(l: () => void) {
   listeners.add(l);
   return () => {
@@ -149,7 +180,25 @@ export function addStock(input: NewStock): AddStockResult {
     item = { id: `STK-${nextId++}`, ...fresh };
     ITEMS.push(item);
   }
-  version++;
-  listeners.forEach((l) => l());
+  changed();
   return { ok: true, item, added: quantity };
+}
+
+export type TakeStockResult = { ok: true; item: StockItem; taken: number } | { ok: false; error: string };
+
+/** Saves the Use stock sheet (06d): takes `quantity` out of an item, never below 0. */
+export function takeStock(id: string, quantity: number): TakeStockResult {
+  const item = getStockItem(id);
+  if (!item) return { ok: false, error: 'This item is no longer in stock.' };
+  const taken = Math.floor(quantity);
+  if (!Number.isFinite(taken) || taken < 1) return { ok: false, error: 'Enter a quantity of at least 1.' };
+  if (taken > item.quantity) {
+    return {
+      ok: false,
+      error: item.quantity === 0 ? 'This item is out of stock.' : `Only ${item.quantity} left in stock.`,
+    };
+  }
+  item.quantity -= taken;
+  changed();
+  return { ok: true, item, taken };
 }

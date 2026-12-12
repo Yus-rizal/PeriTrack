@@ -43,8 +43,8 @@ export function useHomeController() {
     openCategory: (type: DeviceKind) => router.push({ pathname: '/devices/[type]', params: { type } }),
     /** The summary card (avatar + name) opens your profile; the nav's right slot is now Stock. */
     openMyProfile: () => router.push({ pathname: '/profile/[id]', params: { id: 'me' } }),
-    // Home and Stock switch like tabs (motion-spec §2), so neither stacks on the other.
-    openStock: () => router.replace('/stock'),
+    // Stock is pushed and has its own back button (Figma 06, 2026-12-08).
+    openStock: () => router.push('/stock'),
     openScan: () => router.push('/scan'),
   };
 }

@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   addStock,
   getPrinters,
-  getStockLocations,
   STOCK_CATEGORIES,
   stockTitle,
   TONER_COLOURS,
@@ -12,6 +11,8 @@ import {
 } from '@/models/stock';
 
 const TOAST_MS = 2500; // same toast as Add user (motion-spec §4.6)
+/** The sheet has no Location field since the 2026-12-08 Figma update: new stock goes to the IT Store. */
+const DEFAULT_LOCATION = 'IT Store';
 
 const TYPES: { value: StockType; label: string }[] = [
   { value: 'toner', label: 'Toner' },
@@ -32,7 +33,6 @@ export function useAddStockController() {
   const [name, setName] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [alertBelow, setAlertBelow] = useState('2');
-  const [location, setLocation] = useState<string | null>('IT Store');
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -53,7 +53,6 @@ export function useAddStockController() {
     setName('');
     setQuantity(1);
     setAlertBelow('2');
-    setLocation('IT Store');
     setError(null);
   };
 
@@ -65,7 +64,6 @@ export function useAddStockController() {
 
   const canSubmit =
     quantity >= 1 &&
-    !!location &&
     (type === 'toner' ? !!printerId && model.trim().length > 0 && !!colour : !!category && name.trim().length > 0);
 
   return {
@@ -101,9 +99,6 @@ export function useAddStockController() {
     alertBelow,
     /** Digits only. */
     setAlertBelow: (v: string) => setAlertBelow(v.replace(/\D/g, '')),
-    locations: getStockLocations(),
-    location,
-    setLocation,
     error,
     canSubmit,
 
@@ -117,7 +112,7 @@ export function useAddStockController() {
         name,
         quantity,
         alertBelow: alertBelow === '' ? 0 : Number(alertBelow),
-        location,
+        location: DEFAULT_LOCATION,
       });
       if (!result.ok) {
         setError(result.error);

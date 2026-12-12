@@ -1,6 +1,7 @@
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { PT } from '@/constants/peritrack';
+import type { StockGroup } from '@/models/stock';
 
 /** Stacked boxes, Figma `icon/stock` (20×20): the Stock tab in the bottom nav. */
 export function StockIcon({ size = 20, color = PT.navIcon }: { size?: number; color?: string }) {
@@ -50,6 +51,25 @@ function MouseIcon({ size }: { size: number }) {
   );
 }
 
+/** Keyboard: body with three rows of keys and a space bar. */
+function KeyboardIcon({ size }: { size: number }) {
+  const keys = [];
+  for (let row = 0; row < 3; row++) {
+    const count = row === 1 ? 8 : 9;
+    const x0 = row === 1 ? 7.6 : 5.5;
+    for (let k = 0; k < count; k++) {
+      keys.push(<Rect key={`${row}-${k}`} x={x0 + k * 3.4} y={13 + row * 4} width={2.4} height={2.4} rx={0.6} fill={PT.white} />);
+    }
+  }
+  return (
+    <Svg width={size} height={size} viewBox="0 0 40 40">
+      <Rect x={2} y={10} width={36} height={22} rx={3.5} fill={S} />
+      {keys}
+      <Rect x={12} y={25} width={16} height={2.6} rx={0.8} fill={PT.white} />
+    </Svg>
+  );
+}
+
 function BoxIcon({ size }: { size: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 40 40">
@@ -76,11 +96,18 @@ function TonerIcon({ size }: { size: number }) {
   );
 }
 
-/** Toner gets the cartridge; other products pick art from their name, else a box. */
-export function ProductIcon({ type, name, size = 32 }: { type: 'toner' | 'other'; name: string; size?: number }) {
-  if (type === 'toner') return <TonerIcon size={size} />;
-  const n = name.toLowerCase();
-  if (/cable|charger|adapter|hdmi|usb/.test(n)) return <CableIcon size={size} />;
-  if (/mouse/.test(n)) return <MouseIcon size={size} />;
-  return <BoxIcon size={size} />;
+/** 40×40 art for a stock row, by its section (see `stockGroup` in the model). */
+export function ProductIcon({ group, size = 32 }: { group: StockGroup; size?: number }) {
+  switch (group) {
+    case 'toner':
+      return <TonerIcon size={size} />;
+    case 'cables':
+      return <CableIcon size={size} />;
+    case 'keyboard':
+      return <KeyboardIcon size={size} />;
+    case 'mouse':
+      return <MouseIcon size={size} />;
+    default:
+      return <BoxIcon size={size} />;
+  }
 }

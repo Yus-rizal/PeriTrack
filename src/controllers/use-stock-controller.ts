@@ -1,13 +1,16 @@
-import { router } from 'expo-router';
+import { goBack } from '@/controllers/navigation';
 import { useState, useSyncExternalStore } from 'react';
 
 import {
   getStock,
   getStockVersion,
   printerModel,
+  STOCK_GROUPS,
+  stockGroup,
   stockLevel,
   stockTitle,
   subscribeStock,
+  type StockGroup,
   type StockItem,
   type StockLevel,
   type TonerColour,
@@ -18,6 +21,8 @@ export type StockFilter = 'all' | 'toner' | 'other';
 export type StockRow = {
   id: string;
   type: StockItem['type'];
+  /** Section and icon: toner, cables, mouse, keyboard or other. */
+  group: StockGroup;
   title: string;
   /** Printer model (toner) or "Category · Location" (other products). */
   detail: string;
@@ -26,7 +31,7 @@ export type StockRow = {
   level: StockLevel;
 };
 
-export type StockSection = { key: 'toner' | 'other'; title: string; rows: StockRow[] };
+export type StockSection = { key: StockGroup; title: string; rows: StockRow[] };
 
 const FILTERS: { value: StockFilter; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -34,10 +39,12 @@ const FILTERS: { value: StockFilter; label: string }[] = [
   { value: 'other', label: 'Other products' },
 ];
 
-function toRow(i: StockItem): StockRow {
+/** A stock item as the list (and the Use stock card) shows it. */
+export function toStockRow(i: StockItem): StockRow {
   return {
     id: i.id,
     type: i.type,
+    group: stockGroup(i),
     title: stockTitle(i),
     detail: i.type === 'toner' ? printerModel(i.printerId) : `${i.category ?? 'Other'} · ${i.location}`,
     colour: i.colour ?? null,
@@ -48,7 +55,7 @@ function toRow(i: StockItem): StockRow {
 
 /**
  * CONTROLLER · 06 Stock
- * Summary counts, search, the All / Toner / Other products filter, and the bottom-nav tab switch.
+ * Summary counts, search, the All / Toner / Other products filter, and back.
  */
 export function useStockController() {
   const [query, setQuery] = useState('');
@@ -57,7 +64,7 @@ export function useStockController() {
   useSyncExternalStore(subscribeStock, getStockVersion, getStockVersion);
 
   const items = getStock();
-  const rows = items.map(toRow);
+  const rows = items.map(toStockRow);
   const q = query.trim().toLowerCase();
   const visible = rows.filter(
     (r) =>
@@ -65,10 +72,11 @@ export function useStockController() {
       (!q || [r.title, r.detail, r.colour ?? ''].some((s) => s.toLowerCase().includes(q))),
   );
 
-  const sections: StockSection[] = [
-    { key: 'toner' as const, title: 'Toner', rows: visible.filter((r) => r.type === 'toner') },
-    { key: 'other' as const, title: 'Other products', rows: visible.filter((r) => r.type === 'other') },
-  ].filter((s) => s.rows.length > 0);
+  const sections: StockSection[] = STOCK_GROUPS.map((g) => ({
+    key: g.key,
+    title: g.title,
+    rows: visible.filter((r) => r.group === g.key),
+  })).filter((s) => s.rows.length > 0);
 
   return {
     summary: {
@@ -84,8 +92,7 @@ export function useStockController() {
     sections,
     emptyText: q ? `Nothing in stock matches “${query.trim()}”.` : 'Nothing here yet. Tap Add stock to add an item.',
 
-    // Bottom nav: Home and Stock switch like tabs (motion-spec §2), so neither stacks on the other.
-    openHome: () => router.replace('/'),
-    openScan: () => router.push('/scan'),
+    // Figma 06 (2026-12-08): Stock is pushed from the dashboards' nav and has a back button.
+    back: goBack,
   };
 }

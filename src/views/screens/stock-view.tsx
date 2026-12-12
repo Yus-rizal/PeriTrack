@@ -7,13 +7,15 @@ import { spring } from '@/constants/motion';
 import { Inter, PT, shadow } from '@/constants/peritrack';
 import { useAddStockController } from '@/controllers/use-add-stock-controller';
 import { useStockController, type StockFilter, type StockRow } from '@/controllers/use-stock-controller';
+import { useTakeStockController } from '@/controllers/use-take-stock-controller';
 import { useEntrance } from '@/hooks/use-entrance';
-import type { StockLevel } from '@/models/stock';
-import { AddStockSheet, TONER_SWATCH } from '@/views/components/add-stock-sheet';
-import { BottomNav } from '@/views/components/bottom-nav';
+import { AddStockSheet } from '@/views/components/add-stock-sheet';
 import { gentleLayout } from '@/views/components/date-field';
 import { SearchIcon } from '@/views/components/line-icons';
-import { PlusIcon, ProductIcon } from '@/views/components/stock-icons';
+import { ChevronLeft, RoundButton } from '@/views/components/primitives';
+import { PlusIcon } from '@/views/components/stock-icons';
+import { StockPill, StockTile, stockPillText } from '@/views/components/stock-parts';
+import { TakeStockSheet } from '@/views/components/take-stock-sheet';
 import { SuccessToast } from '@/views/components/toast';
 
 /** Entrance starts 0.15s after mount; groups 40 ms apart (motion-spec §4.7). */
@@ -21,24 +23,16 @@ const START = 150;
 const STAGGER = 40;
 const MAX_WIDTH = 430;
 
-const PILL: Record<StockLevel, { bg: string; fg: string }> = {
-  ok: { bg: PT.greenBg, fg: PT.green },
-  low: { bg: PT.amberBg, fg: PT.amber },
-  out: { bg: PT.dangerBg, fg: PT.danger },
-};
-
-function pillText(r: StockRow): string {
-  if (r.level === 'out') return 'Out of stock';
-  return r.level === 'low' ? `${r.quantity} left` : `${r.quantity} in stock`;
-}
-
 /**
- * VIEW · 06 Stock (Figma "06 · Stock"), with the Add stock sheet (06a / 06b) and its toast.
+ * VIEW · 06 Stock (Figma "06 · Stock"), with the Add stock sheet (06a / 06b, toast 06c) and, on tapping a row,
+ * the Use stock sheet (06d, toast 06e).
+ * Opened from the dashboards' bottom nav; has a back button and no bottom nav of its own.
  * Layout and motion only; data and actions come from the controllers.
  */
 export default function StockView() {
   const c = useStockController();
   const add = useAddStockController();
+  const take = useTakeStockController();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const pageWidth = Math.min(width, MAX_WIDTH);
@@ -54,17 +48,13 @@ export default function StockView() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style={add.open ? 'light' : 'dark'} />
+      <StatusBar style={add.open || take.open ? 'light' : 'dark'} />
 
-      <View style={[styles.top, { paddingTop: insets.top + 8, width: pageWidth }]}>
+      <View style={[styles.top, { paddingTop: insets.top + 12, width: pageWidth }]}>
         <Animated.View style={[styles.headerRow, headerIn]}>
-          <View style={styles.headerText}>
-            <Text style={styles.eyebrow}>Inventory</Text>
-            <Text style={styles.title} accessibilityRole="header">
-              Stock
-            </Text>
-            <Text style={styles.subtitle}>Toner for printers and other supplies.</Text>
-          </View>
+          <RoundButton label="Back" onPress={c.back}>
+            <ChevronLeft />
+          </RoundButton>
           <Pressable
             accessibilityRole="button"
             onPress={add.openSheet}
@@ -98,13 +88,22 @@ export default function StockView() {
 
         <Animated.View style={[styles.chips, chipsIn]} accessibilityRole="tablist">
           {c.filters.map((f) => (
-            <FilterChip key={f.value} label={f.label} value={f.value} selected={c.filter === f.value} onPress={c.setFilter} />
+            <FilterChip
+              key={f.value}
+              label={f.label}
+              value={f.value}
+              selected={c.filter === f.value}
+              onPress={c.setFilter}
+            />
           ))}
         </Animated.View>
       </View>
 
       <Animated.View style={[styles.panel, { width: pageWidth - 10 }, panelIn]}>
-        <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 24 }]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}>
           {c.sections.length === 0 && <Text style={styles.empty}>{c.emptyText}</Text>}
           {c.sections.map((s, si) => (
             <Animated.View key={s.key} layout={gentleLayout} exiting={FadeOut.duration(150)}>
@@ -117,17 +116,16 @@ export default function StockView() {
                 </Text>
               </View>
               {s.rows.map((r, ri) => (
-                <StockRowView key={r.id} row={r} index={firstRow[si] + ri} />
+                <StockRowView key={r.id} row={r} index={firstRow[si] + ri} onPress={take.openSheet} />
               ))}
             </Animated.View>
           ))}
         </ScrollView>
       </Animated.View>
 
-      <BottomNav active="stock" onHome={c.openHome} onScan={c.openScan} fabDelay={START} />
-
       <AddStockSheet c={add} />
-      <SuccessToast message={add.toast} />
+      <TakeStockSheet c={take} />
+      <SuccessToast message={take.toast ?? add.toast} />
     </View>
   );
 }
@@ -165,51 +163,46 @@ function FilterChip({
   );
 }
 
-function StockRowView({ row, index }: { row: StockRow; index: number }) {
+function StockRowView({ row, index, onPress }: { row: StockRow; index: number; onPress: (id: string) => void }) {
   // Rows "fall into place" like the device grid (motion-spec §4.2).
   const entrance = useEntrance({ y: 60 + index * 12, fade: true }, spring.gentle, START + 120 + index * STAGGER);
-  const pill = PILL[row.level];
-  const text = pillText(row);
 
-  // Outer view: filter/search re-layout and removal. Inner view: the one-time entrance.
+  // Outer view: filter/search re-layout and removal. Pressable: tap opens Use stock (06d), with a small press-in.
+  // Inner view: the one-time entrance.
   return (
     <Animated.View layout={gentleLayout} exiting={FadeOut.duration(150)}>
-      <Animated.View
-        style={[styles.row, entrance]}
-        accessible
-        accessibilityLabel={`${row.title}, ${row.detail}, ${text}`}>
-        <View style={styles.tile}>
-          <ProductIcon type={row.type} name={row.title} />
-        </View>
-        {row.colour && <View style={[styles.swatch, { backgroundColor: TONER_SWATCH[row.colour] }]} />}
-        <View style={styles.rowText}>
-          <Text style={styles.rowTitle} numberOfLines={1}>
-            {row.title}
-          </Text>
-          <Text style={styles.rowDetail} numberOfLines={1}>
-            {row.detail}
-          </Text>
-        </View>
-        <View style={[styles.pill, { backgroundColor: pill.bg }]}>
-          <Text style={[styles.pillText, { color: pill.fg }]}>{text}</Text>
-        </View>
-      </Animated.View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${row.title}, ${row.detail}, ${stockPillText(row.level, row.quantity)}`}
+        accessibilityHint="Opens Use stock"
+        onPress={() => onPress(row.id)}
+        style={({ pressed }) => pressed && styles.rowPressed}>
+        <Animated.View style={[styles.row, entrance]}>
+          <StockTile group={row.group} colour={row.colour} />
+          <View style={styles.rowText}>
+            <Text style={styles.rowTitle} numberOfLines={1}>
+              {row.title}
+            </Text>
+            <Text style={styles.rowDetail} numberOfLines={1}>
+              {row.detail}
+            </Text>
+          </View>
+          <StockPill level={row.level} quantity={row.quantity} />
+        </Animated.View>
+      </Pressable>
     </Animated.View>
   );
 }
 
-// Measurements from Figma 06 · Stock (2026-12-07).
+// Measurements from Figma 06 · Stock (updated 2026-12-08: back button, no title or bottom nav).
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: PT.bg, alignItems: 'center' },
   top: { paddingHorizontal: 20 },
 
-  headerRow: { flexDirection: 'row', alignItems: 'flex-start', paddingLeft: 5 },
-  headerText: { flex: 1 },
-  eyebrow: { fontFamily: Inter.regular, fontSize: 13, lineHeight: 16, color: PT.navIcon },
-  title: { fontFamily: Inter.semibold, fontSize: 28, lineHeight: 34, letterSpacing: -0.56, color: PT.ink },
-  subtitle: { marginTop: 2, fontFamily: Inter.regular, fontSize: 11, lineHeight: 14, color: PT.navIcon },
+  // Back 46 at (20, 59); Add stock 112×32 centred on it, 4 in from the right edge.
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   addBtn: {
-    marginTop: 20,
+    marginRight: 4,
     height: 32,
     paddingLeft: 13,
     paddingRight: 14,
@@ -223,7 +216,7 @@ const styles = StyleSheet.create({
   addText: { fontFamily: Inter.semibold, fontSize: 13, color: PT.gradBottom },
   pressed: { opacity: 0.8, transform: [{ scale: 0.97 }] },
 
-  tiles: { marginTop: 13, flexDirection: 'row', gap: 10 },
+  tiles: { marginTop: 25, flexDirection: 'row', gap: 10 },
   stat: {
     flex: 1,
     height: 70,
@@ -259,16 +252,22 @@ const styles = StyleSheet.create({
 
   panel: {
     flex: 1,
-    marginTop: 16,
+    marginTop: 11,
     backgroundColor: PT.tile,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderCurve: 'continuous',
     overflow: 'hidden',
   },
-  list: { paddingHorizontal: 15, paddingTop: 16, paddingBottom: 130 },
+  list: { paddingHorizontal: 15, paddingTop: 16 },
   empty: { marginTop: 24, textAlign: 'center', fontFamily: Inter.medium, fontSize: 14, color: PT.grey },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4, marginBottom: 10 },
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 4,
+    marginBottom: 10,
+  },
   sectionTitle: { fontFamily: Inter.semibold, fontSize: 13, color: PT.navIcon },
   sectionCount: { fontFamily: Inter.regular, fontSize: 12, color: PT.grey },
 
@@ -284,29 +283,8 @@ const styles = StyleSheet.create({
     paddingRight: 14,
     gap: 12,
   },
-  tile: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    borderCurve: 'continuous',
-    backgroundColor: PT.tile,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // Toner colour dot on the tile's bottom-right corner (Figma (42,42) of the row).
-  swatch: {
-    position: 'absolute',
-    left: 42,
-    top: 42,
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: PT.white,
-  },
+  rowPressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   rowText: { flex: 1, minWidth: 0 },
   rowTitle: { fontFamily: Inter.semibold, fontSize: 15, lineHeight: 18, color: PT.ink },
   rowDetail: { marginTop: 3, fontFamily: Inter.regular, fontSize: 12, lineHeight: 15, color: PT.grey },
-  pill: { height: 24, borderRadius: 12, paddingHorizontal: 10, justifyContent: 'center' },
-  pillText: { fontFamily: Inter.semibold, fontSize: 12 },
 });

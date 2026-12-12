@@ -84,7 +84,7 @@ Scan Asset Tag ──shutter──▶ Device Detail
 Profile / Detail ──back──▶ Staff & Devices
 Scan ──close (✕)──▶ Staff & Devices
 Staff & Devices / Admin ──nav Stock──▶ Stock ──+ Add stock──▶ Add-stock sheet ──Add to stock / Cancel──▶ Stock
-Stock ──nav Home──▶ Staff & Devices
+Stock ──back (‹)──▶ Staff & Devices / Admin
 Admin ──✓ approve / Add user──▶ Add-user sheet ──Add user──▶ Admin (user added + toast)
 Add-user sheet ──Cancel / scrim tap──▶ Admin
 ```
@@ -108,7 +108,7 @@ Add-user sheet ──Cancel / scrim tap──▶ Admin
 | Sheet Add user → User added | Smart animate 0.5s `GENTLE` | Close sheet, remove request row with `exiting={FadeOut}` + `LinearTransition`, show toast |
 | Sheet Cancel / scrim | Smart animate 0.3s ease-out | Sheet `withTiming(844, 300 ms, ease-out)` |
 | Signing-in → Staff | Dissolve 0.35s | sign-in flips the `Stack.Protected` guard; `index` uses `animation: 'fade'` |
-| Nav Stock ↔ nav Home | Dissolve 0.3s ease-out | Tab-like switch: `router.replace('/stock')` / `router.replace('/')`, `animation: 'fade'` (no back stack between the two tabs) |
+| Nav Stock → Stock / back | Slide from right 0.3s | Since 2026-12-08 Stock is pushed (`router.push('/stock')`, `slideFromRight`) and has a back button instead of a bottom nav; back pops to the dashboard |
 | + Add stock → Add-stock sheet | Smart animate 0.45s ease-out | Bottom sheet inside the Stock screen (not a route), same as the Add-user sheet |
 | Sheet Toner ↔ Other product | Smart animate 0.3s ease-out | State change inside the sheet; see §4.7 |
 | Sheet Add to stock / Cancel / scrim | Smart animate 0.45s / 0.3s ease-out | Close the sheet; Add to stock also saves and shows a toast |
@@ -721,7 +721,10 @@ month in that year (cross-fade 180 ms).
 
 ---
 
-### 4.7 Stock (`06 · Stock`, `06a · Stock (Add toner)`, `06b · Stock (Add other product)`)
+### 4.7 Stock (`06 · Stock`, `06a · Stock (Add toner)`, `06b · Stock (Add other product)`, `06c · Stock (Stock added)`)
+
+Updated 2026-12-08: the title block is replaced by a back button, Stock has no bottom nav, the Location field is gone from
+the sheet (new stock is kept in the IT Store), and other products are grouped into Cables / Mouse / Keyboard sections.
 
 Added 2026-12-07. Opened from **Stock** in the bottom nav (right slot) on both dashboards (`01c` and `admin Dashboard`),
 which no longer show **Profile** there. Stock is shown to staff and admins alike. In code, your profile now opens
@@ -730,15 +733,15 @@ from the blue summary card on the dashboard (avatar + name).
 **Layout (390×844)**
 | Element | Position / size | Notes |
 |---|---|---|
-| "Inventory" / "Stock" / subtitle | x 25; y 52 / 67 / 103 | 13 Regular `#5A6672` / 28 Semi Bold ink (tracking −0.56) / 11 Regular `#5A6672` "Toner for printers and other supplies." |
+| Back | x 20, y 59, 46 circle, white | chevron-left; `RoundButton` + `ChevronLeft`, as on the device list |
 | + Add stock | x 254, y 72, 112×32, r 16, white, `shadow.row` | blue + (14, stroke 2.2) and "Add stock" 13 Semi Bold `#2F6FD6`; opens the sheet |
 | Summary tiles | 3 × 110×70, r 20, white, gap 10, y 130 | value 22 Semi Bold at (14,12): ink (items in stock), amber `#CC7A1F` (low stock), red `#D64545` (out of stock); label 11 Medium grey at (14,42) |
 | Search | x 20, y 214, 350×44, r 22, white | search icon 18 at (16,13); placeholder "Search toner, printer or product" 14 Regular grey; matches name, printer and category |
 | Filter chips | y 270, 32 tall, r 16, gap 8, padding 14 | All / Toner / Other products. Selected navy `#0E2433` + white 13 Semi Bold; others white + `#5A6672` 13 Medium |
-| List panel | x 5, y 318, 380 wide, `#E8EDF2`, top r 28, scrolls | section titles 13 Semi Bold `#5A6672` at +19 with "N items" 12 Regular grey right-aligned; first row 26 below the title |
+| List panel | x 5, y 313, 380 wide, `#E8EDF2`, top r 28, scrolls | section titles 13 Semi Bold `#5A6672` at +19 with "N items" 12 Regular grey right-aligned; first row 26 below the title |
 | Stock row | 350×64, r 20, white, gap 8 | icon tile 44 r 14 `#E8EDF2` at (10,10) with a 32px icon (`toner`, or a product icon); toner colour dot 12 with 2px white ring at (42,42); name 15 Semi Bold at (66,13); printer (toner) or "Category · Location" (other) 12 Regular grey at (66,34); both one line, truncated before the pill |
 | Stock pill | right inset 14, centred, 24 tall, r 12, padding 10 | 12 Semi Bold. **In stock** (qty > alert): `#E2F4E9` / `#219454` "N in stock". **Low** (0 < qty ≤ alert): `#FEEED9` / `#CC7A1F` "N left". **Out** (qty 0): `#FDECEC` / `#D64545` "Out of stock" |
-| Bottom nav | as §4.2 | Home left, Stock right (stacked-boxes icon 20, from Figma `icon/stock`). Current tab navy + Semi Bold label; the other `#5A6672` Regular |
+| Sections | Toner, Cables, Mouse, Keyboard, Other products (`stockGroup` in the model) | empty sections are hidden; the panel runs to the bottom of the screen (no bottom nav) |
 
 Toner colour dots: Black `#1F2933`, Cyan `#1FB6E0`, Magenta `#D6338A`, Yellow `#F2C230`.
 Pill colours are the existing tokens `PT.greenBg/green`, `PT.amberBg/amber`, `PT.dangerBg/danger`; the stock pill has
@@ -755,8 +758,7 @@ with 15 Regular text inset 14, 12 between a field and the next label. Top y 194 
 | 3rd | Toner model: text, e.g. "Canon C-EXV 49" | Product name: text, e.g. "USB-C cable 1m" |
 | 4th | Colour: 4 chips, each (342 − 3×6) ÷ 4 ≈ 81×32, r 16, `#F4F6F8`, dot 12 at (10,10), name 12 Medium at x 28. Selected `#E5EFFD`, 1.5px `#2F6FD6` border, blue Semi Bold text | — |
 | Quantity / Alert when below | two columns 165 wide, 12 apart. Quantity stepper: − / + white circles 28 at inset 4 (− grey, + blue), value 15 Semi Bold centred. Alert: number field | same |
-| Location | dropdown, e.g. "IT Store" | same |
-| Buttons | "Add to stock" 342×40 r 20 blue gradient, 16 Semi Bold white, 5 below Location; Cancel 44 tall, 15 Medium grey | same |
+| Buttons | "Add to stock" 342×40 r 20 blue gradient, 16 Semi Bold white, 18 below Quantity; Cancel 44 tall, 15 Medium grey | same |
 
 Rules (code, not in Figma): quantity ≥ 1; alert ≥ 0; toner needs a printer, model and colour; other product needs a
 category and name. Adding an item that already exists (same printer + model + colour, or same category + name + location)
@@ -774,6 +776,22 @@ adds to its quantity instead of creating a second row.
 | Stepper − / + | value changes instantly; the tapped circle scales 0.9 on press (`QUICK`). − is disabled (opacity 0.4) at 1 |
 | Add to stock | sheet down 300 ms ease-out; new/updated row fades in (`FadeIn` 200 ms) or its pill cross-fades to the new count; toast "4 × Canon C-EXV 49 Black added" (as §4.6 toast) |
 | Cancel / scrim | sheet down 300 ms ease-out, scrim fades |
+
+**Use-stock sheet (`06d · Stock (Use stock)`, `06e · Stock (Stock taken)`)** — added 2026-12-08. Tapping any stock row
+opens it (row presses in: scale 0.98, opacity 0.85). Same sheet build and motion as Add stock; code in
+`views/components/take-stock-sheet.tsx`, shared parts in `stock-parts.tsx`.
+
+| Element | Figma 06d | Notes |
+|---|---|---|
+| Title | "Use stock" 22 Semi Bold at +32 | |
+| Item card | 342×64, r 20, `#F4F6F8`, 13 below the title | the row's content: white icon tile (dot ringed `#F4F6F8`), name, printer / "Category · Location", stock pill |
+| Quantity / Left after | two columns 165 wide, 12 apart | stepper from 1 to the count in stock (− off at 1, + off at the count); "Left after" read-only, 15 Regular grey |
+| For printer | dropdown, toner only, preset to the toner's printer | other products skip it |
+| Buttons | "Take from stock" blue gradient (green on tap), Cancel | disabled when the item is out of stock; the sheet then says "Out of stock. Add stock before taking any." |
+
+On Take from stock: sheet down 300 ms ease-out, the row's pill and the summary tiles update, toast
+"2 × Canon C-EXV 49 Black taken · 6 left" (06e, as §4.6 toast). The count never goes below 0. The printer chosen is not
+stored yet (no stock history).
 
 ---
 
