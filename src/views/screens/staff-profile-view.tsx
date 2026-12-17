@@ -287,14 +287,14 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   content: { paddingHorizontal: 20, paddingTop: 14 },
   card: {
-    height: 291,
+    height: 240,
     borderRadius: 32,
     borderCurve: 'continuous',
     overflow: 'hidden',
     alignItems: 'center',
     boxShadow: shadow.profileCard,
   },
-  avatarArea: { marginTop: 45, width: 80, height: 80, alignItems: 'center', justifyContent: 'center' },
+  avatarArea: { marginTop: 30, width: 80, height: 80, alignItems: 'center', justifyContent: 'center' },
   // Glow (160 + 2×40 blur = 240 box) is centred 11px below the avatar's centre, as in Figma.
   glow: { position: 'absolute', top: 40 + 11 - 120, left: 40 - 120 },
   ring: {
@@ -317,13 +317,13 @@ const styles = StyleSheet.create({
     borderWidth: 2.5,
     borderColor: PT.white,
   },
-  name: { marginTop: 70, fontFamily: Inter.semibold, fontSize: 20, color: PT.white },
+  name: { marginTop: 25, fontFamily: Inter.semibold, fontSize: 20, color: PT.white },
   meta: { marginTop: 9, fontFamily: Inter.regular, fontSize: 12, color: 'rgba(255,255,255,0.8)' },
-  sectionTitle: { marginTop: 26, marginLeft: 4, fontFamily: Inter.semibold, fontSize: 17, color: PT.ink },
+  sectionTitle: { marginTop: 15, marginLeft: 4, fontFamily: Inter.semibold, fontSize: 17, color: PT.ink },
   // Admin (own profile only): ADMIN badge on the card (05 style) and the Add user row, 68 tall like the device rows.
   adminPill: {
-    marginTop: 10,
-    height: 22,
+    marginTop:5,
+    height: 25,
     paddingHorizontal: 11,
     borderRadius: 11,
     backgroundColor: PT.blueSoft,
@@ -331,8 +331,8 @@ const styles = StyleSheet.create({
   },
   adminText: { fontFamily: Inter.bold, fontSize: 11, letterSpacing: 0.8, color: PT.gradBottom },
   adminRow: {
-    marginTop: 11,
-    height: 68,
+    marginTop: 5,
+    height: 60,
     borderRadius: 20,
     borderCurve: 'continuous',
     backgroundColor: PT.white,
@@ -354,7 +354,7 @@ const styles = StyleSheet.create({
   list: { marginTop: 11, gap: 8 },
   empty: { paddingVertical: 16, textAlign: 'center', fontFamily: Inter.regular, fontSize: 14, color: PT.grey },
   deviceRow: {
-    height: 68,
+    height: 55,
     borderRadius: 20,
     borderCurve: 'continuous',
     backgroundColor: PT.white,

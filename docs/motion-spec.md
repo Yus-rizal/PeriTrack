@@ -302,7 +302,28 @@ arrow), then fade-navigate to Staff & Devices (0.35s).
 
 ### 4.2 Staff & Devices (`01c · Staff & Devices (Dashboard)`)
 
-**Dashboard layout (Figma 2026-12-07, replaces the old `01 · Staff & Devices` frame)** — greeting "Good Morning"
+**Dashboard layout (Figma 2026-12-12, `01c · Staff (Dashboard)` and `Admin (Dashboard)`)** — replaces the grey panel and
+149×88 cards described below; greeting, bell, summary card and nav keep their style.
+
+| Element | Staff | Admin |
+|---|---|---|
+| "Hello, <first name>" | 28 Semi Bold, y 65 | 23 Semi Bold, y 67 |
+| Quote / summary card | y 101 / y 129 | y 96 / y 114 |
+| "Devices" 16 Semi Bold | y 337 | y 327 |
+| Device tiles | rows at y 361, 429 | rows at y 351, 419 |
+| "Device Ticket issue" 16 Semi Bold, "See more.." 12 Medium `#1981FE` at the right | y 508 | y 494 |
+| Ticket cards | y 538 | y 531 |
+| Scan FAB (86 ring) | y 730, centre 17 below the nav's top edge | same |
+
+- Device tile: 56×56 `#E8EDF2`, 10 apart, rows 12 apart, 5 + 3 centred: Laptop, Monitor, Desktop, Tablet, Wyse / Projector,
+  Printer, Docking. Icon 40 (laptop 52), name 8 Semi Bold at +40. Figma mixes r 20 and r 16; the app uses 20.
+  Hover 62 + icon −12° `BOUNCY`, press 50 `QUICK`, release `GENTLE`. Code: `views/components/device-tile.tsx`.
+- Ticket cards: 95×165, r 14, 13 apart, scroll sideways; glass with shadow 3 4 6 @25%. **Blank placeholders in Figma**, so
+  also in the app; "See more.." has no screen to open yet.
+- Entrance as before (`GENTLE`): header, card, title, tiles (y +90, +36 for row 2, 40 ms stagger), tickets from y +40.
+- No vertical scrolling (`scrollEnabled={false}`, 2026-12-12): on short phones the ticket cards run behind the nav.
+
+**Previous dashboard layout (Figma 2026-12-07, replaces the old `01 · Staff & Devices` frame)** — greeting "Good Morning"
 13 Regular `#5A6672` (y 52; Afternoon / Evening by time in code), "Hello, <first name>" 28 Semi Bold (y 67), quote
 "A well-tracked device is a well-protected one." 11 Regular `#5A6672` (y 103), bell at x 318, y 64. Summary card
 350×196 at y 129, r 28, hero gradient, glow top-left, 84px white avatar (initials in code), name 24 Semi Bold white,

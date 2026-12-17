@@ -1,9 +1,13 @@
 import { router } from 'expo-router';
 
 import { getCategories, type DeviceKind } from '@/models/device';
+import { useRole } from '@/models/session';
 import { getStaff } from '@/models/staff';
 
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/** Tile order on the Figma dashboards (2026-12-12): five in the first row, three centred in the second. */
+const TILE_ORDER: DeviceKind[] = ['laptop', 'monitor', 'desktop', 'tablet', 'wyse', 'projector', 'printer', 'docking'];
 
 export type WeekDay = { key: string; day: string; date: number; isToday: boolean };
 
@@ -25,20 +29,23 @@ function weekOf(now: Date): WeekDay[] {
 }
 
 /**
- * CONTROLLER · 01 Staff & Devices (Dashboard), the same for staff and admins (Add user lives on the admin's profile)
+ * CONTROLLER · 01 Staff & Devices (Dashboard), the same content for staff and admins; only the header spacing differs
+ * (Add user lives on the admin's profile).
  * Reads the device and staff models and turns taps into navigation. The view only renders what this returns.
  */
 export function useHomeController() {
   const me = getStaff('me');
+  const isAdmin = useRole() === 'admin';
   const now = new Date();
 
   return {
+    isAdmin,
     greeting: greetingFor(now),
     firstName: me.name.split(/\s+/)[0],
     userName: me.name,
     initials: me.initials,
     week: weekOf(now),
-    categories: getCategories(),
+    categories: [...getCategories()].sort((a, b) => TILE_ORDER.indexOf(a.id) - TILE_ORDER.indexOf(b.id)),
 
     openCategory: (type: DeviceKind) => router.push({ pathname: '/devices/[type]', params: { type } }),
     /** The summary card (avatar + name) opens your profile; the nav's right slot is now Stock. */

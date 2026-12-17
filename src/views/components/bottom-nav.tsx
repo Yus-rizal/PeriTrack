@@ -24,6 +24,10 @@ import { StockIcon } from '@/views/components/stock-icons';
 const NAV_MIN_HEIGHT = 88;
 const FAB_RING = 86;
 const FAB_BTN = 74;
+/** FAB centre below the nav's top edge (Figma dashboards, 2026-12-12: nav y 756, FAB centre y 773). */
+const FAB_DROP = 17;
+/** How far the FAB's ring still rises above the nav. */
+export const FAB_RISE = FAB_RING / 2 - FAB_DROP;
 const ICON = 28;
 
 export function useNavHeight() {
@@ -75,8 +79,7 @@ export function BottomNav({ active, onHome, onStock, onScan, fabDelay = 0 }: Pro
           <Text style={[styles.label, !homeOn && styles.labelOn]}>Stock</Text>
         </Pressable>
       </View>
-      {/* FAB centre sits 7px above the nav's top edge. */}
-      <ScanFab onPress={onScan} bottom={height + 7 - FAB_RING / 2} delay={fabDelay} />
+      <ScanFab onPress={onScan} bottom={height - FAB_DROP - FAB_RING / 2} delay={fabDelay} />
     </>
   );
 }

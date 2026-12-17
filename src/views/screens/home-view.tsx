@@ -8,82 +8,121 @@ import { Inter, PT } from '@/constants/peritrack';
 import { useHomeController, type WeekDay } from '@/controllers/use-home-controller';
 import { useEntrance } from '@/hooks/use-entrance';
 import type { DeviceCategory } from '@/models/device';
-import { BottomNav } from '@/views/components/bottom-nav';
-import { DeviceCard } from '@/views/components/device-card';
+import { BottomNav, useNavHeight } from '@/views/components/bottom-nav';
+import { DeviceTile, TILE } from '@/views/components/device-tile';
 import { BellButton } from '@/views/components/header-buttons';
 import { Glow, HERO_STOPS, VGradient } from '@/views/components/primitives';
 
 /** Entrance starts 0.15s after mount (docs/motion-spec.md §4.2). */
 const START = 150;
-/** Per-card stagger; cards "fall into place" row by row. */
+/** Per-tile stagger; tiles "fall into place" row by row. */
 const STAGGER = 40;
 const CHIP_STAGGER = 30;
 const MAX_WIDTH = 430;
-// Figma 01c: grey panel is 380 wide on a 390 screen; cards sit 29 in, 20 apart, rows 14 apart.
-const PANEL_SIDE = 5;
-const GRID_SIDE = 29;
-const COL_GAP = 20;
-const ROW_GAP = 14;
+// Device tiles: five 56px tiles per row, 10 apart, rows 6 apart; the last three sit centred.
+const PER_ROW = 5;
+const TILE_GAP = 10;
+const ROW_GAP = 6;
+/** The scan FAB's ring rises this far above the nav's top edge. */
+const FAB_RISE = 42;
+
+/** Vertical rhythm of the two Figma frames: "01c · Staff (Dashboard)" and "Admin (Dashboard)". */
+const LAYOUT = {
+  staff: { helloSize: 28, helloLine: 34, quoteGap: 2, card: 12, devices: 13, tickets: 21, ticketCards: 9 },
+  admin: { helloSize: 23, helloLine: 28, quoteGap: 1, card: 4, devices: 17, tickets: 26, ticketCards: 17 },
+} as const;
+
+/** Ticket cards are blank placeholders in Figma; there is no ticket data or ticket list screen yet. */
+const TICKET_PLACEHOLDERS = [0, 1, 2, 3];
+
+/** Room above and below the ticket cards so the scroller doesn't clip their shadow. */
+const TICKET_BLEED = 8;
 
 const QUOTE = 'A well-tracked device is a well-protected one.';
 
 /**
- * VIEW · 01 Staff & Devices (Figma "01c · Staff & Devices (Dashboard)" / "admin Dashboard": the same screen
- * for everyone). Layout and motion only; data and actions come from the controller.
+ * VIEW · 01 Staff & Devices (Figma "01c · Staff (Dashboard)" / "Admin (Dashboard)": same content, the admin header
+ * is a little tighter). Layout and motion only; data and actions come from the controller.
  */
 export default function HomeView() {
   const c = useHomeController();
   const insets = useSafeAreaInsets();
+  const navHeight = useNavHeight();
   const { width } = useWindowDimensions();
   const pageWidth = Math.min(width, MAX_WIDTH);
-  const panelWidth = pageWidth - PANEL_SIDE * 2;
-  const cardWidth = (panelWidth - GRID_SIDE * 2 - COL_GAP) / 2;
+  const l = c.isAdmin ? LAYOUT.admin : LAYOUT.staff;
 
   const headerIn = useEntrance({ y: 12, fade: true }, spring.gentle, START);
   const summaryIn = useEntrance({ y: 20, fade: true }, spring.gentle, START + 40);
   const titleIn = useEntrance({ y: 12, fade: true }, spring.gentle, START + 80);
-  const panelIn = useEntrance({ y: 40, fade: true }, spring.gentle, START + 80);
+  const ticketsIn = useEntrance({ y: 40, fade: true }, spring.gentle, START + 200);
 
   return (
     <View style={styles.screen}>
       <StatusBar style="dark" />
 
-      {/* Fixed top: greeting, summary card, "Devices" */}
+      {/* Fixed top: greeting and summary card */}
       <View style={[styles.top, { paddingTop: insets.top + 8, width: pageWidth }]}>
         <Animated.View style={[styles.greetingRow, headerIn]}>
           <View style={styles.greetingText}>
             <Text style={styles.greeting}>{c.greeting}</Text>
-            <View style={styles.helloRow}>
-              <Text style={styles.hello} accessibilityRole="header" numberOfLines={1}>
-                Hello, {c.firstName}
-              </Text>
-            </View>
-            <Text style={styles.quote}>{QUOTE}</Text>
+            <Text
+              style={[
+                styles.hello,
+                { fontSize: l.helloSize, lineHeight: l.helloLine, letterSpacing: l.helloSize * -0.02 },
+              ]}
+              accessibilityRole="header"
+              numberOfLines={1}>
+              Hello, {c.firstName}
+            </Text>
+            <Text style={[styles.quote, { marginTop: l.quoteGap }]}>{QUOTE}</Text>
           </View>
           <View style={styles.bell}>
             <BellButton />
           </View>
         </Animated.View>
 
-        <Animated.View style={[styles.summaryShadow, summaryIn]}>
+        <Animated.View style={[styles.summaryShadow, { marginTop: l.card }, summaryIn]}>
           <SummaryCard name={c.userName} initials={c.initials} week={c.week} onPress={c.openMyProfile} />
-        </Animated.View>
-
-        <Animated.View style={[styles.titleRow, titleIn]}>
-          <Text style={styles.title} accessibilityRole="header">
-            Devices
-          </Text>
         </Animated.View>
       </View>
 
-      {/* Grey panel; the device grid scrolls inside it */}
-      <Animated.View style={[styles.panel, { width: panelWidth }, panelIn]}>
-        <ScrollView contentContainerStyle={styles.grid} showsVerticalScrollIndicator={false}>
+      {/* Devices and tickets fit a tall phone; on shorter ones they scroll under the nav */}
+      <ScrollView
+        style={[styles.body, { width: pageWidth }]}
+        contentContainerStyle={{ paddingTop: l.devices, paddingBottom: navHeight + FAB_RISE + 20 }}
+        showsVerticalScrollIndicator={false}
+        scrollEnabled={false}>
+        <Animated.Text style={[styles.title, styles.titleInset, titleIn]} accessibilityRole="header">
+          Devices
+        </Animated.Text>
+        <View style={styles.tiles}>
           {c.categories.map((d, i) => (
-            <GridCard key={d.id} device={d} index={i} width={cardWidth} onPress={() => c.openCategory(d.id)} />
+            <GridTile key={d.id} device={d} index={i} onPress={() => c.openCategory(d.id)} />
           ))}
-        </ScrollView>
-      </Animated.View>
+        </View>
+
+        <Animated.View style={[{ marginTop: l.tickets }, ticketsIn]}>
+          <View style={[styles.ticketHeader, styles.titleInset]}>
+            <Text style={styles.title} accessibilityRole="header">
+              Device Ticket issue
+            </Text>
+            {/* Not a button yet: Figma has no ticket list screen to open. */}
+            <Text style={styles.seeMore}>See more..</Text>
+          </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={{ marginTop: l.ticketCards - TICKET_BLEED }}
+            contentContainerStyle={styles.tickets}>
+            {TICKET_PLACEHOLDERS.map((n) => (
+              <View key={n} style={styles.ticket} />
+            ))}
+          </ScrollView>
+        </Animated.View>
+      </ScrollView>
 
       <BottomNav active="home" onStock={c.openStock} onScan={c.openScan} fabDelay={START} />
     </View>
@@ -141,24 +180,14 @@ function DayChip({ day, index }: { day: WeekDay; index: number }) {
   );
 }
 
-function GridCard({
-  device,
-  index,
-  width,
-  onPress,
-}: {
-  device: DeviceCategory;
-  index: number;
-  width: number;
-  onPress: () => void;
-}) {
-  const row = Math.floor(index / 2);
-  // Cards "fall into place": each lower row starts a further 36px down.
+function GridTile({ device, index, onPress }: { device: DeviceCategory; index: number; onPress: () => void }) {
+  const row = Math.floor(index / PER_ROW);
+  // Tiles "fall into place": the lower row starts a further 36px down.
   const entrance = useEntrance({ y: 90 + row * 36, fade: true }, spring.gentle, START + 120 + index * STAGGER);
 
   return (
-    <Animated.View style={[{ width }, entrance]}>
-      <DeviceCard
+    <Animated.View style={entrance}>
+      <DeviceTile
         kind={device.id}
         name={device.name}
         inUse={device.inUse}
@@ -177,21 +206,13 @@ const styles = StyleSheet.create({
   greetingRow: { flexDirection: 'row', alignItems: 'flex-start', paddingLeft: 5 },
   greetingText: { flex: 1 },
   greeting: { fontFamily: Inter.regular, fontSize: 13, lineHeight: 16, color: PT.navIcon },
-  helloRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  hello: {
-    flexShrink: 1,
-    fontFamily: Inter.semibold,
-    fontSize: 28,
-    lineHeight: 34,
-    letterSpacing: -0.56,
-    color: PT.ink,
-  },
-  quote: { marginTop: 2, fontFamily: Inter.regular, fontSize: 11, lineHeight: 14, color: PT.navIcon },
+  hello: { fontFamily: Inter.semibold, color: PT.ink },
+  quote: { fontFamily: Inter.regular, fontSize: 11, lineHeight: 14, color: PT.navIcon },
   bell: { marginTop: 12, marginRight: 6 },
 
   // Summary card (350×196, r28, hero gradient).
   summaryShadow: {
-    marginTop: 12,
+    marginHorizontal: -6,
     borderRadius: 28,
     borderCurve: 'continuous',
     boxShadow: '0 12px 28px rgba(13, 36, 51, 0.12)',
@@ -207,7 +228,7 @@ const styles = StyleSheet.create({
   summaryGlow: { position: 'absolute', left: 60 - 135, top: 50 - 135 },
   avatar: {
     position: 'absolute',
-    left: 18,
+    left: 20,
     top: 18,
     width: 84,
     height: 84,
@@ -257,35 +278,32 @@ const styles = StyleSheet.create({
   chipDate: { marginTop: 6, fontFamily: Inter.semibold, fontSize: 16, lineHeight: 19, color: PT.white },
   chipDateToday: { color: PT.gradBottom },
 
-  // "Devices" (Figma y 344). Add user moved to the admin's own profile (2026-12-07).
-  titleRow: {
-    marginTop: 15,
-    height: 32,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingLeft: 4,
-  },
-  title: { fontFamily: Inter.semibold, fontSize: 20, lineHeight: 24, color: PT.ink },
+  body: { flex: 1 },
+  title: { fontFamily: Inter.semibold, fontSize: 16, lineHeight: 19, color: PT.ink },
+  titleInset: { paddingLeft: 22 },
 
-  // Grey panel (Figma list-bg #E8EDF2, top corners rounded); runs under the bottom nav.
-  panel: {
-    flex: 1,
-    marginTop: 4,
-    backgroundColor: PT.tile,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
-  },
-  grid: {
+  tiles: {
+    alignSelf: 'center',
+    width: PER_ROW * TILE + (PER_ROW - 1) * TILE_GAP,
+    marginTop: 5,
     flexDirection: 'row',
     flexWrap: 'wrap',
-    columnGap: COL_GAP,
+    justifyContent: 'center',
+    columnGap: TILE_GAP,
     rowGap: ROW_GAP,
-    paddingHorizontal: GRID_SIDE,
-    paddingTop: 10,
-    // Last card clears the nav and FAB.
-    paddingBottom: 130,
+  },
+
+  ticketHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingRight: 8 },
+  seeMore: { fontFamily: Inter.medium, fontSize: 12, lineHeight: 15, color: '#1981FE' },
+  tickets: { gap: 13, paddingHorizontal: 13, paddingVertical: TICKET_BLEED },
+  // Figma glass effect, approximated: white rim and soft inner glow over the page colour.
+  ticket: {
+    width: 95,
+    height: 165,
+    borderRadius: 14,
+    borderCurve: 'continuous',
+    backgroundColor: '#F2F3F5',
+    boxShadow:
+      '3px 4px 6px rgba(0, 0, 0, 0.25), inset 1px 1px 1px rgba(255, 255, 255, 1), inset -2px -2px 8px rgba(255, 255, 255, 0.9)',
   },
 });

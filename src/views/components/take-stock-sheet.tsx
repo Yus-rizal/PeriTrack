@@ -9,9 +9,9 @@ import {
   sheetText,
   Stepper,
   StockPill,
+  stockPillText,
   StockSheet,
   StockTile,
-  stockPillText,
 } from '@/views/components/stock-parts';
 
 type Controller = ReturnType<typeof useTakeStockController>;
